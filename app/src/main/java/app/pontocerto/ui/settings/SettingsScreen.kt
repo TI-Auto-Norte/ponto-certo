@@ -324,7 +324,7 @@ fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
                         ) {
                             Box(
                                 Modifier.fillMaxWidth().height(70.dp).clip(RoundedCornerShape(12.dp))
-                                    .background(Brush.linearGradient(p.gradient)),
+                                    .background(Brush.linearGradient(p.lightBackdrop ?: p.lightHero ?: p.gradient)),
                                 contentAlignment = Alignment.BottomStart,
                             ) {
                                 Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {

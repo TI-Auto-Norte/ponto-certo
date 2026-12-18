@@ -23,6 +23,20 @@ data class AppPalette(
     val lightSecondary: Color? = null,
     /** Cor de destaque do anel de progresso no cartão principal. */
     val ringAccent: Color? = null,
+    // ---- Estilo "vidro" do modo claro (Halo, Bem-estar, Halden) ----
+    /** Degradê do fundo da tela no modo claro (null = cor sólida [lightBg]). */
+    val lightBackdrop: List<Color>? = null,
+    /** Opacidade dos cartões no modo claro (< 1 = vidro translúcido). */
+    val lightCardAlpha: Float = 1f,
+    /** Cartão principal no modo claro: degradê, cor do texto e cores do anel. */
+    val lightHero: List<Color>? = null,
+    val lightHeroContent: Color = Color.White,
+    val lightHeroRing: List<Color>? = null,
+    /** Botão principal no modo claro. */
+    val lightButton: List<Color>? = null,
+    /** Cor do texto principal no modo claro. */
+    val lightText: Color = Color(0xFF111522),
+    val lightTextMuted: Color = Color(0xFF545C70),
 ) {
     fun scheme(dark: Boolean): ColorScheme = if (dark) darkColorScheme(
         primary = primary,
@@ -61,18 +75,18 @@ data class AppPalette(
         onSecondaryContainer = (lightSecondary ?: secondary).darken(0.45f),
         tertiary = tertiary.darken(0.3f),
         background = lightBg,
-        onBackground = Color(0xFF111522),
+        onBackground = lightText,
         surface = lightBg,
-        onSurface = Color(0xFF111522),
-        surfaceVariant = Color(0xFFE9ECF4),
-        onSurfaceVariant = Color(0xFF545C70),
+        onSurface = lightText,
+        surfaceVariant = if (lightCardAlpha < 1f) Color.White.copy(alpha = 0.45f) else Color(0xFFE9ECF4),
+        onSurfaceVariant = lightTextMuted,
         surfaceContainerLowest = Color.White,
-        surfaceContainerLow = Color(0xFFF9FAFD),
-        surfaceContainer = Color.White,
-        surfaceContainerHigh = Color(0xFFF1F3F9),
-        surfaceContainerHighest = Color(0xFFE9ECF4),
+        surfaceContainerLow = Color(0xFFF9FAFD).copy(alpha = lightCardAlpha),
+        surfaceContainer = Color.White.copy(alpha = lightCardAlpha),
+        surfaceContainerHigh = Color(0xFFF1F3F9).copy(alpha = lightCardAlpha),
+        surfaceContainerHighest = if (lightCardAlpha < 1f) Color.White.copy(alpha = 0.7f) else Color(0xFFE9ECF4),
         outline = Color(0xFFC4CAD8),
-        outlineVariant = Color(0xFFE1E5EE),
+        outlineVariant = if (lightCardAlpha < 1f) Color.White.copy(alpha = 0.7f) else Color(0xFFE1E5EE),
         error = Color(0xFFD7263D),
     )
 }
@@ -99,6 +113,49 @@ object Palettes {
             gradient = listOf(Color(0xFF041D45), Color(0xFF073271), Color(0xFF3D5F90)),
             lightPrimary = Color(0xFF073271), lightSecondary = Color(0xFFD62839),
             ringAccent = Color(0xFFFF3B4E),
+        ),
+        // Inspirado em "Halo Weather App" (Dribbble): céu pastel, vidro e sol dourado.
+        AppPalette(
+            "halo", "Halo", "Céu pastel, vidro e sol dourado",
+            primary = Color(0xFF6CC0EE), secondary = Color(0xFFF2BA46), tertiary = Color(0xFFC46FA6),
+            darkBg = Color(0xFF07131F), darkSurface = Color(0xFF0F2133), lightBg = Color(0xFFDCEEF6),
+            gradient = listOf(Color(0xFF3E9DC7), Color(0xFF7BCAE5)),
+            lightPrimary = Color(0xFF2F8FC4), lightSecondary = Color(0xFFE0A21F),
+            ringAccent = Color(0xFFF2BA46),
+            lightBackdrop = listOf(Color(0xFFD6ECF7), Color(0xFFE1F2EC), Color(0xFFEDE6F8), Color(0xFFF9E6DC)),
+            lightCardAlpha = 0.55f,
+            lightHero = listOf(Color(0xFFF4FAFE), Color(0xFFE1F0F9), Color(0xFFFDF3DF)),
+            lightHeroContent = Color(0xFF1B2A36),
+            lightHeroRing = listOf(Color(0xFF58AADC), Color(0xFFF2BA46)),
+            lightButton = listOf(Color(0xFF3E9DC7), Color(0xFF6CC0EE)),
+            lightText = Color(0xFF1B2A36), lightTextMuted = Color(0xFF64747F),
+        ),
+        // Inspirado em "Health Care App – Patient Portal" (Dribbble): sálvia, vidro e preto.
+        AppPalette(
+            "bemestar", "Bem-estar", "Verde-sálvia, vidro e preto elegante",
+            primary = Color(0xFFCDE0DC), secondary = Color(0xFF9FB8B2), tertiary = Color(0xFFE8ECEA),
+            darkBg = Color(0xFF0B0E0D), darkSurface = Color(0xFF161B1A), lightBg = Color(0xFFD5E2DF),
+            gradient = listOf(Color(0xFF111111), Color(0xFF3A3F3E)),
+            lightPrimary = Color(0xFF111111), lightSecondary = Color(0xFF4F6B65),
+            lightBackdrop = listOf(Color(0xFFCDE0DC), Color(0xFFD6DCDA), Color(0xFFE1E2DB)),
+            lightCardAlpha = 0.5f,
+            lightHero = listOf(Color(0xFFFFFFFF), Color(0xFFF2F6F5)),
+            lightHeroContent = Color(0xFF111111),
+            lightHeroRing = listOf(Color(0xFF111111), Color(0xFF4A4F4E)),
+            lightButton = listOf(Color(0xFF111111), Color(0xFF111111)),
+            lightText = Color(0xFF151818), lightTextMuted = Color(0xFF5B6463),
+        ),
+        // Inspirado em "HR Employee Mobile App – Halden" (Dribbble): índigo, branco e cartão escuro.
+        AppPalette(
+            "halden", "Halden", "Índigo vibrante com cartão escuro",
+            primary = Color(0xFF8B7FF0), secondary = Color(0xFF2FBF85), tertiary = Color(0xFFE0A23B),
+            darkBg = Color(0xFF0B0920), darkSurface = Color(0xFF161333), lightBg = Color(0xFFF4F4F7),
+            gradient = listOf(Color(0xFF4B3BD6), Color(0xFF7B6EF0)),
+            lightPrimary = Color(0xFF4B3BD6), lightSecondary = Color(0xFF6B5FE0),
+            ringAccent = Color(0xFF8B7FF0),
+            lightHero = listOf(Color(0xFF151138), Color(0xFF231C5E), Color(0xFF3F3B63)),
+            lightButton = listOf(Color(0xFF4B3BD6), Color(0xFF4B3BD6)),
+            lightText = Color(0xFF14132B), lightTextMuted = Color(0xFF6B6A80),
         ),
         AppPalette(
             "neon", "Neon", "Ciano e magenta elétricos",

@@ -120,17 +120,17 @@ private fun BankCard(state: HistoryState) {
     GradientCard(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(22.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("BANCO DE HORAS NO PERÍODO", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f))
+                Text("BANCO DE HORAS NO PERÍODO", style = MaterialTheme.typography.labelSmall, color = LocalExtra.current.heroContent.copy(alpha = 0.8f))
                 Text(
                     formatMinutes(state.periodBalance, signed = true),
                     style = MaterialTheme.typography.displayMedium.merge(Tabular),
-                    color = Color.White,
+                    color = LocalExtra.current.heroContent,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("Trabalhado", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
-                Text(formatMinutes(state.periodWorked), style = MaterialTheme.typography.titleLarge.merge(Tabular), color = Color.White)
-                Text("Meta ${formatMinutes(state.periodTarget)}", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
+                Text("Trabalhado", style = MaterialTheme.typography.labelMedium, color = LocalExtra.current.heroContent.copy(alpha = 0.8f))
+                Text(formatMinutes(state.periodWorked), style = MaterialTheme.typography.titleLarge.merge(Tabular), color = LocalExtra.current.heroContent)
+                Text("Meta ${formatMinutes(state.periodTarget)}", style = MaterialTheme.typography.labelMedium, color = LocalExtra.current.heroContent.copy(alpha = 0.8f))
             }
         }
     }

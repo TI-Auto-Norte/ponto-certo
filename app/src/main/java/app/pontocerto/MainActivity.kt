@@ -75,6 +75,11 @@ import app.pontocerto.ui.home.Warning
 import app.pontocerto.ui.settings.SettingsActions
 import app.pontocerto.ui.settings.SettingsScreen
 import app.pontocerto.ui.theme.PontoTheme
+import app.pontocerto.ui.theme.LocalExtra
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import com.google.android.gms.auth.api.identity.Identity
 import kotlinx.coroutines.launch
 import java.io.File
@@ -175,11 +180,18 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    val backdrop = LocalExtra.current.backdrop
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(
+            if (backdrop != null) Brush.linearGradient(backdrop, start = Offset.Zero, end = Offset(0f, Float.POSITIVE_INFINITY))
+            else SolidColor(MaterialTheme.colorScheme.background)
+        )
+    ) {
         val wide = maxWidth >= 600.dp
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
             bottomBar = {
                 if (!wide) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                     Dest.entries.forEach { d ->

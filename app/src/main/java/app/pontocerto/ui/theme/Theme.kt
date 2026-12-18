@@ -19,7 +19,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pontocerto.data.ThemeMode
 
-data class Extra(val gradient: List<Color>, val dark: Boolean, val success: Color, val warning: Color, val danger: Color, val ringAccent: Color? = null)
+data class Extra(
+    /** Degradê de destaque (gráficos, barras de progresso). */
+    val gradient: List<Color>,
+    val dark: Boolean,
+    val success: Color,
+    val warning: Color,
+    val danger: Color,
+    val ringAccent: Color? = null,
+    /** Cartão principal (fundo, texto e anel). */
+    val hero: List<Color> = gradient,
+    val heroContent: Color = Color.White,
+    val heroRing: List<Color> = listOf(Color.White, ringAccent ?: Color.White.copy(alpha = 0.7f)),
+    /** Botão principal. */
+    val button: List<Color> = gradient,
+    /** Degradê de fundo da tela (null = cor sólida). */
+    val backdrop: List<Color>? = null,
+)
 
 val LocalExtra = staticCompositionLocalOf {
     Extra(listOf(Color.Cyan, Color.Magenta), true, Color.Green, Color.Yellow, Color.Red)
@@ -71,6 +87,12 @@ fun PontoTheme(paletteId: String, mode: ThemeMode, content: @Composable () -> Un
         warning = if (dark) Color(0xFFFFC145) else Color(0xFFB7791F),
         danger = if (dark) Color(0xFFFF5C7A) else Color(0xFFD7263D),
         ringAccent = palette.ringAccent,
+        hero = (if (!dark) palette.lightHero else null) ?: gradient,
+        heroContent = if (!dark) palette.lightHeroContent else Color.White,
+        heroRing = (if (!dark) palette.lightHeroRing else null)
+            ?: listOf(Color.White, palette.ringAccent ?: Color.White.copy(alpha = 0.7f)),
+        button = (if (!dark) palette.lightButton else null) ?: gradient,
+        backdrop = if (!dark) palette.lightBackdrop else null,
     )
     CompositionLocalProvider(LocalExtra provides extra) {
         MaterialTheme(colorScheme = scheme, typography = AppTypography, shapes = AppShapes, content = content)

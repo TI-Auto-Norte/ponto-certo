@@ -70,14 +70,15 @@ fun GradientCard(
     shapeRadius: Dp = 28.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val g = LocalExtra.current.gradient
+    val e = LocalExtra.current
+    val g = e.hero
     Box(
         modifier
             .clip(RoundedCornerShape(shapeRadius))
             .background(Brush.linearGradient(g))
             .background(
                 Brush.radialGradient(
-                    listOf(Color.White.copy(alpha = 0.18f), Color.Transparent),
+                    listOf(Color.White.copy(alpha = if (e.heroContent == Color.White) 0.18f else 0.5f), Color.Transparent),
                     center = Offset(0f, 0f), radius = 900f,
                 )
             ),

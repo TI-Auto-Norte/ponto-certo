@@ -213,7 +213,7 @@ private fun WarningCard(w: Warning) {
 
 @Composable
 private fun RefreshButton(syncing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val g = LocalExtra.current.gradient
+    val g = LocalExtra.current.button
     val spin = rememberInfiniteTransition(label = "spin")
     val angle by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "a")
     Button(
@@ -266,20 +266,21 @@ private fun HeroCard(settings: Settings, state: TodayState, now: LocalDateTime) 
     GradientCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val accent = LocalExtra.current.ringAccent
+                val e = LocalExtra.current
                 ProgressRing(
                     day.progress, Modifier.size(150.dp),
-                    colors = if (accent != null) listOf(Color.White, accent) else listOf(Color.White, Color.White.copy(alpha = 0.7f)),
+                    colors = e.heroRing,
+                    track = e.heroContent.copy(alpha = if (e.heroContent == Color.White) 0.18f else 0.1f),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             formatMinutes(day.workedMinutes),
                             style = MaterialTheme.typography.headlineLarge.merge(Tabular),
-                            color = Color.White,
+                            color = LocalExtra.current.heroContent,
                         )
                         Text(
                             if (day.isWorkDay) "de ${formatMinutes(day.targetMinutes)}" else "folga",
-                            style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f),
+                            style = MaterialTheme.typography.labelMedium, color = LocalExtra.current.heroContent.copy(alpha = 0.8f),
                         )
                         if (day.isOpen) LiveDot()
                     }
@@ -305,17 +306,17 @@ private fun LiveDot() {
     val t = rememberInfiniteTransition(label = "live")
     val a by t.animateFloat(0.3f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "alpha")
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(Color.White.copy(alpha = a)))
+        Box(Modifier.size(7.dp).clip(CircleShape).background(LocalExtra.current.heroContent.copy(alpha = a)))
         Spacer(Modifier.width(4.dp))
-        Text("trabalhando", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
+        Text("trabalhando", style = MaterialTheme.typography.labelSmall, color = LocalExtra.current.heroContent.copy(alpha = 0.85f))
     }
 }
 
 @Composable
 private fun HeroStat(label: String, value: String) {
     Column {
-        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.75f))
-        Text(value, style = MaterialTheme.typography.titleLarge.merge(Tabular), color = Color.White)
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = LocalExtra.current.heroContent.copy(alpha = 0.75f))
+        Text(value, style = MaterialTheme.typography.titleLarge.merge(Tabular), color = LocalExtra.current.heroContent)
     }
 }
 
@@ -330,13 +331,19 @@ private fun NextPunchBanner(state: TodayState, now: LocalDateTime, onGradient: B
         mins == 0L -> "agora"
         else -> "há ${formatMinutes(-mins)}"
     }
-    val fg = if (onGradient) Color.White else MaterialTheme.colorScheme.onSurface
+    val fg = if (onGradient) LocalExtra.current.heroContent else MaterialTheme.colorScheme.onSurface
     Row(
         Modifier
             .padding(top = 18.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(if (onGradient) Color.Black.copy(alpha = 0.22f) else MaterialTheme.colorScheme.primaryContainer)
+            .background(
+                when {
+                    !onGradient -> MaterialTheme.colorScheme.primaryContainer
+                    LocalExtra.current.heroContent == Color.White -> Color.Black.copy(alpha = 0.22f)
+                    else -> LocalExtra.current.heroContent.copy(alpha = 0.06f)
+                }
+            )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

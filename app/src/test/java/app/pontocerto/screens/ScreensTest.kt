@@ -53,7 +53,13 @@ class ScreensTest {
 
     @Composable
     private fun Themed(s: Settings, content: @Composable () -> Unit) = PontoTheme(s.themeId, s.themeMode) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() }
+        val bd = app.pontocerto.ui.theme.LocalExtra.current.backdrop
+        Box(
+            Modifier.fillMaxSize().background(
+                if (bd != null) androidx.compose.ui.graphics.Brush.verticalGradient(bd)
+                else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.background)
+            )
+        ) { content() }
     }
 
     private fun home(s: Settings) = paparazzi.snapshot {
@@ -62,13 +68,22 @@ class ScreensTest {
 
     @Test fun home_autonorte_light() = home(settings.copy(themeId = "autonorte", themeMode = ThemeMode.LIGHT))
     @Test fun home_autonorte_dark() = home(settings.copy(themeId = "autonorte", themeMode = ThemeMode.DARK))
+    @Test fun home_halo_light() = home(settings.copy(themeId = "halo", themeMode = ThemeMode.LIGHT))
+    @Test fun home_bemestar_light() = home(settings.copy(themeId = "bemestar", themeMode = ThemeMode.LIGHT))
+    @Test fun home_halden_light() = home(settings.copy(themeId = "halden", themeMode = ThemeMode.LIGHT))
+    @Test fun home_halo_dark() = home(settings.copy(themeId = "halo", themeMode = ThemeMode.DARK))
+    @Test fun home_halden_dark() = home(settings.copy(themeId = "halden", themeMode = ThemeMode.DARK))
+    @Test fun home_bemestar_timeline() = home(settings.copy(themeId = "bemestar", themeMode = ThemeMode.LIGHT, layoutStyle = LayoutStyle.TIMELINE))
     @Test fun home_neon_hero() = home(settings.copy(themeId = "neon", themeMode = ThemeMode.DARK))
     @Test fun home_aurora_timeline() = home(settings.copy(themeId = "aurora", themeMode = ThemeMode.DARK, layoutStyle = LayoutStyle.TIMELINE))
     @Test fun home_solar_light_compact() = home(settings.copy(themeId = "solar", themeMode = ThemeMode.LIGHT, layoutStyle = LayoutStyle.COMPACT))
     @Test fun home_oceano_light_hero() = home(settings.copy(themeId = "oceano", themeMode = ThemeMode.LIGHT))
 
-    @Test fun history_floresta() {
-        val s = settings.copy(themeId = "floresta", themeMode = ThemeMode.DARK)
+    @Test fun history_floresta() = history(settings.copy(themeId = "floresta", themeMode = ThemeMode.DARK))
+    @Test fun history_halo() = history(settings.copy(themeId = "halo", themeMode = ThemeMode.LIGHT))
+    @Test fun history_bemestar() = history(settings.copy(themeId = "bemestar", themeMode = ThemeMode.LIGHT))
+
+    private fun history(s: Settings) {
         val days = (0 until 10).map { i ->
             val d = date.minusDays(i.toLong())
             val off = (i * 7) % 25 - 8
@@ -81,8 +96,10 @@ class ScreensTest {
         paparazzi.snapshot { Themed(s) { HistoryScreen(st, 30, false, {}, {}, {}, {}) } }
     }
 
-    @Test fun settings_grafite() {
-        val s = settings.copy(themeId = "grafite", themeMode = ThemeMode.DARK)
+    @Test fun settings_grafite() = settingsShot(settings.copy(themeId = "grafite", themeMode = ThemeMode.DARK))
+    @Test fun settings_halden() = settingsShot(settings.copy(themeId = "halden", themeMode = ThemeMode.LIGHT))
+
+    private fun settingsShot(s: Settings) {
         paparazzi.snapshot {
             Themed(s) { SettingsScreen(s, false, SettingsActions({}, { "" }, {}, {}, {}, {}, { listOf("INBOX") })) }
         }
