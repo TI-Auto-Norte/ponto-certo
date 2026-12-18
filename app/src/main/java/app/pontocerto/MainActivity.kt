@@ -254,6 +254,7 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
                                     syncNow = { vm.refresh(it) },
                                     requestNotifications = requestNotifications,
                                     listFolders = { vm.listFolders() },
+                                    diagnose = { vm.diagnose() },
                                 ),
                             )
                         }

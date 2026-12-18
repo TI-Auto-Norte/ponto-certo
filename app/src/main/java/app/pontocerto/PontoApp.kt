@@ -26,6 +26,7 @@ class PontoApp : Application() {
         super.onCreate()
         instance = this
         Notifications.createChannels(this)
+        appScope.launch { settingsStore.migrate() }
         // Reagenda lembretes sempre que configurações relevantes mudarem.
         appScope.launch {
             settingsStore.settings

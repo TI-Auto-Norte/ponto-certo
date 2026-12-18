@@ -150,6 +150,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return r.getOrNull()
     }
 
+    suspend fun diagnose(): List<String> = repo.diagnose()
+
     fun imapPassword(): String = app.settingsStore.imapPassword()
     fun setImapPassword(v: String) = app.settingsStore.setImapPassword(v)
 

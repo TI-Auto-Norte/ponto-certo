@@ -101,7 +101,7 @@ class ScreensTest {
 
     private fun settingsShot(s: Settings) {
         paparazzi.snapshot {
-            Themed(s) { SettingsScreen(s, false, SettingsActions({}, { "" }, {}, {}, {}, {}, { listOf("INBOX") })) }
+            Themed(s) { SettingsScreen(s, false, SettingsActions({}, { "" }, {}, {}, {}, {}, { listOf("INBOX") }, { emptyList() })) }
         }
     }
 

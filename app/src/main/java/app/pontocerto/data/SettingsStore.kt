@@ -57,6 +57,20 @@ class SettingsStore(private val context: Context) {
 
     val settings: Flow<Settings> = context.dataStore.data.map { it.toSettings() }
 
+    /**
+     * Versões antigas gravavam assunto "ponto" e remetente vazio como padrão, o que
+     * descarta os e-mails "Carol: Comprovante Clock-In". Troca pelos padrões atuais.
+     */
+    suspend fun migrate() {
+        context.dataStore.edit { prefs ->
+            if (prefs[K.subject] == "ponto" && prefs[K.sender].isNullOrBlank()) {
+                val d = Settings()
+                prefs[K.subject] = d.subjectFilter
+                prefs[K.sender] = d.senderFilter
+            }
+        }
+    }
+
     suspend fun current(): Settings = settings.first()
 
     suspend fun update(transform: (Settings) -> Settings) {

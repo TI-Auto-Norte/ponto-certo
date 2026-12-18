@@ -32,7 +32,10 @@ class ImapSource(
     private val password: String,
 ) : MailSource {
 
-    override suspend fun fetch(since: Instant, filter: MailFilter): List<MailMessage> = withContext(Dispatchers.IO) {
+    override var searchedIn: String? = null
+        private set
+
+    override suspend fun fetch(since: Instant, filter: MailFilter, limit: Int): List<MailMessage> = withContext(Dispatchers.IO) {
         if (password.isBlank()) throw MailConfigException("Informe a senha de app nas configurações")
         val store = connect()
         try {
@@ -47,7 +50,9 @@ class ImapSource(
                 else OrTerm(senders.map { FromStringTerm(it) }.toTypedArray<SearchTerm>())
                 term = AndTerm(term, from)
             }
-            val msgs = inbox.search(term)
+            // Mais recentes primeiro, respeitando o limite.
+            val msgs = inbox.search(term).reversed().take(limit)
+            searchedIn = "pasta IMAP \"${inbox.fullName}\""
             val result = msgs.mapNotNull { m ->
                 runCatching {
                     val from = (m.from?.firstOrNull() as? InternetAddress)?.let { "${it.personal ?: ""} <${it.address}>" }

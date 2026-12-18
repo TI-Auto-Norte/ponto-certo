@@ -23,6 +23,9 @@ interface PunchDao {
     @Query("SELECT COUNT(*) FROM punches WHERE messageId = :messageId")
     suspend fun countByMessage(messageId: String): Int
 
+    @Query("SELECT * FROM punches WHERE messageId = :messageId LIMIT 1")
+    suspend fun byMessage(messageId: String): Punch?
+
     @Query("UPDATE punches SET deleted = 1 WHERE id = :id")
     suspend fun softDelete(id: Long)
 

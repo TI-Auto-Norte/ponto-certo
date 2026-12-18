@@ -59,6 +59,83 @@ class PunchRepository(
     }
 
     /**
+     * Diagnóstico da busca: repete o caminho da sincronização sem gravar nada e explica,
+     * e-mail por e-mail, o que foi encontrado e por que algo foi descartado.
+     */
+    suspend fun diagnose(): List<String> = mutex.withLock {
+        val out = mutableListOf<String>()
+        val s = settingsStore.current()
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm")
+        out += "■ CONFIGURAÇÃO"
+        out += "Conta: ${s.email.ifBlank { "(não informada)" }} via ${s.provider.label}"
+        out += "Onde procurar: ${s.mailFolder.ifBlank { "todos os e-mails" }}"
+        out += "Remetente contém: ${s.senderFilter.ifBlank { "(qualquer)" }}"
+        out += "Assunto contém: ${s.subjectFilter.ifBlank { "(qualquer)" }}"
+        val back = s.daysBack.coerceIn(0, 60)
+        val since = LocalDate.now().minusDays(back.toLong()).atStartOfDay(zone).toInstant()
+        out += "Período: desde ${LocalDateTime.ofInstant(since, zone).format(fmt)} (${if (back == 0) "somente hoje" else "hoje + $back dias"})"
+        if (!s.isMailConfigured) return out + "✗ Informe o e-mail nas configurações."
+
+        val src = source(s)
+        out += ""
+        out += "■ BUSCA (filtro de assunto desligado para ver tudo do remetente)"
+        val messages = try {
+            src.fetch(since, MailFilter(s.senderFilter, "", s.mailFolder), limit = 40)
+        } catch (e: ConsentRequiredException) {
+            return out + "✗ Falta autorizar o acesso ao Gmail: toque em \"Conectar e autorizar Gmail\"."
+        } catch (e: Exception) {
+            return out + "✗ Erro ao acessar o e-mail: ${e.message ?: e.javaClass.simpleName}"
+        }
+        out += "✓ Conectado. Procurado em: ${src.searchedIn ?: "?"}"
+        out += "E-mails do remetente no período: ${messages.size}"
+
+        if (messages.isEmpty()) {
+            out += ""
+            out += "■ NENHUM E-MAIL DO REMETENTE. Últimos e-mails do período (sem filtro):"
+            val any = runCatching { src.fetch(since, MailFilter("", "", s.mailFolder), limit = 15) }
+            any.onFailure { out += "✗ ${it.message}" }
+            any.getOrNull()?.let { list ->
+                if (list.isEmpty()) out += "(nenhum e-mail no período — aumente \"Buscar dias anteriores\" ou confira a pasta)"
+                list.forEach { m -> out += "• ${LocalDateTime.ofInstant(m.received, zone).format(fmt)} | ${m.from} | ${m.subject}" }
+            }
+            out += "Dica: ajuste \"Remetente contém\" para algo que apareça no remetente acima."
+            return out
+        }
+
+        val filter = MailFilter(s.senderFilter, s.subjectFilter, s.mailFolder)
+        messages.sortedByDescending { it.received }.forEachIndexed { i, m ->
+            out += ""
+            out += "■ E-MAIL ${i + 1}: ${LocalDateTime.ofInstant(m.received, zone).format(fmt)}"
+            out += "De: ${m.from}"
+            out += "Assunto: ${m.subject}"
+            if (!filter.matches(m.from, m.subject)) {
+                out += "✗ DESCARTADO pelo filtro de assunto \"${s.subjectFilter}\""
+                return@forEachIndexed
+            }
+            out += "Conteúdo lido: ${m.texts.size} parte(s), ${m.texts.sumOf { it.length }} caracteres"
+            val parsed = PunchEmailParser.parseAll(m.subject, m.texts, LocalDateTime.ofInstant(m.received, zone), s.useReceivedTimeFallback)
+            if (parsed.isEmpty()) {
+                out += "✗ Nenhuma data/hora reconhecida. Trecho do texto:"
+                val text = m.texts.joinToString(" ") { PunchEmailParser.normalize(it) }
+                val idx = text.indexOf("DATA", ignoreCase = true).takeIf { it >= 0 } ?: 0
+                out += "  \"" + text.substring(idx, (idx + 160).coerceAtMost(text.length)).replace('\n', ' ') + "\""
+            }
+            parsed.forEachIndexed { k, pp ->
+                val key = pp.nsr?.let { "nsr:$it" } ?: if (k == 0) m.id else "${m.id}#$k"
+                val existing = dao.byMessage(key)
+                val status = when {
+                    existing == null -> "NOVA (será lançada ao atualizar)"
+                    existing.deleted -> "já importada e EXCLUÍDA por você (não volta)"
+                    else -> "já lançada"
+                }
+                out += "✓ Batida ${pp.dateTime.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))}" +
+                    (pp.nsr?.let { " · NSR $it" } ?: "") + " → $status"
+            }
+        }
+        out
+    }
+
+    /**
      * Busca os comprovantes no e-mail e lança as batidas novas.
      * @param daysBack 0 = somente hoje; N = hoje e os N dias anteriores.
      */

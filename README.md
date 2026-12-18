@@ -77,6 +77,18 @@ Em **Ajustes → Conta de e-mail → Onde procurar**:
    - SHA-1 da chave que assina o APK (`./gradlew signingReport`).
 4. No app: Ajustes → Google → **Conectar e autorizar Gmail**.
 
+## Não encontra as batidas?
+Use **Ajustes → Conta de e-mail → Diagnosticar busca**. O diagnóstico refaz a busca sem gravar nada e mostra:
+1. a configuração usada (conta, pasta, filtros e período);
+2. se conectou e onde procurou;
+3. cada e-mail do remetente no período, com data, remetente e assunto, e se foi **descartado pelo filtro
+   de assunto**, se **não teve data/hora reconhecida** (mostra um trecho do texto) ou quais batidas
+   encontrou e se cada uma é **nova**, **já lançada** ou **excluída por você**;
+4. se nenhum e-mail do remetente aparecer, os últimos e-mails do período sem filtro, para ajustar o
+   "Remetente contém".
+
+O botão **Copiar** leva o relatório para a área de transferência.
+
 ## Compilar
 Requisitos: JDK 17+ e Android SDK (plataforma 35).
 ```bash

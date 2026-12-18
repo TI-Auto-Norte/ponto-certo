@@ -20,7 +20,10 @@ class MailConfigException(message: String) : Exception(message)
 
 interface MailSource {
     /** Busca e-mails recebidos a partir de [since] que passam pelos filtros. */
-    suspend fun fetch(since: Instant, filter: MailFilter): List<MailMessage>
+    suspend fun fetch(since: Instant, filter: MailFilter, limit: Int = 500): List<MailMessage>
+
+    /** Pasta (IMAP) ou consulta (Gmail) usada na última busca — para o diagnóstico. */
+    val searchedIn: String?
 
     /** Pastas (IMAP) ou marcadores (Gmail) disponíveis na conta. */
     suspend fun listFolders(): List<String>

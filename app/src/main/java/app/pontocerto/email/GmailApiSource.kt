@@ -66,7 +66,10 @@ class GmailApiSource(
         return result.accessToken ?: throw MailConfigException("Não foi possível obter o token do Google")
     }
 
-    override suspend fun fetch(since: Instant, filter: MailFilter): List<MailMessage> {
+    override var searchedIn: String? = null
+        private set
+
+    override suspend fun fetch(since: Instant, filter: MailFilter, limit: Int): List<MailMessage> {
         val token = token()
         return withContext(Dispatchers.IO) {
             val q = buildString {
@@ -87,9 +90,10 @@ class GmailApiSource(
                 val arr = json.optJSONArray("messages")
                 if (arr != null) for (i in 0 until arr.length()) ids += arr.getJSONObject(i).getString("id")
                 pageToken = json.optString("nextPageToken").takeIf { it.isNotEmpty() }
-            } while (pageToken != null && ids.size < 500)
+            } while (pageToken != null && ids.size < limit)
+            searchedIn = "Gmail, busca: $q"
 
-            ids.mapNotNull { id -> runCatching { message(id, token, filter) }.getOrNull() }
+            ids.take(limit).mapNotNull { id -> runCatching { message(id, token, filter) }.getOrNull() }
         }
     }
 

@@ -38,6 +38,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Troubleshoot
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.RadioButton
@@ -116,6 +120,7 @@ data class SettingsActions(
     val syncNow: (Int) -> Unit,
     val requestNotifications: () -> Unit,
     val listFolders: suspend () -> List<String>?,
+    val diagnose: suspend () -> List<String>,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -126,6 +131,8 @@ fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
     timeEdit?.let { (title, t, set) -> TimePickerDialog(title, t, set) { timeEdit = null } }
     var parserTest by remember { mutableStateOf(false) }
     if (parserTest) ParserTestDialog(s) { parserTest = false }
+    var diagnosing by remember { mutableStateOf(false) }
+    if (diagnosing) DiagnoseDialog(actions.diagnose) { diagnosing = false }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(if (wide) 2 else 1),
@@ -250,6 +257,13 @@ fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
                         Text("Testar leitor")
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = { diagnosing = true }, modifier = Modifier.fillMaxWidth(), enabled = s.isMailConfigured) {
+                    Icon(Icons.Outlined.Troubleshoot, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Diagnosticar busca")
+                }
+                Hint("Não encontra as batidas? O diagnóstico mostra os e-mails encontrados e por que cada um foi aceito ou descartado.")
             }
         }
 
@@ -661,6 +675,54 @@ private fun PermRow(title: String, subtitle: String, ok: Boolean, onFix: () -> U
         if (ok) Text("OK", color = e.success, fontWeight = FontWeight.Bold)
         else TextButton(onClick = onFix) { Text("Permitir") }
     }
+}
+
+// ---------------------------------------------------------------------- diagnóstico
+
+@Composable
+private fun DiagnoseDialog(run: suspend () -> List<String>, onDismiss: () -> Unit) {
+    var lines by remember { mutableStateOf<List<String>?>(null) }
+    LaunchedEffect(Unit) { lines = runCatching { run() }.getOrElse { listOf("✗ ${it.message}") } }
+    val clipboard = LocalClipboardManager.current
+    val e = LocalExtra.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Diagnóstico da busca") },
+        text = {
+            val l = lines
+            if (l == null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Conectando e lendo os e-mails…")
+                }
+            } else {
+                LazyColumn(Modifier.heightIn(max = 480.dp)) {
+                    items(l) { line ->
+                        Text(
+                            line,
+                            style = if (line.startsWith("■")) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodySmall,
+                            fontWeight = if (line.startsWith("■")) FontWeight.Bold else FontWeight.Normal,
+                            color = when {
+                                line.startsWith("✗") -> e.danger
+                                line.startsWith("✓") -> e.success
+                                line.startsWith("■") -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
+                            modifier = Modifier.padding(vertical = 1.dp, horizontal = 0.dp)
+                                .then(if (line.startsWith("■")) Modifier.padding(top = 6.dp) else Modifier),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
+        dismissButton = {
+            lines?.let { l ->
+                TextButton(onClick = { clipboard.setText(AnnotatedString(l.joinToString("\n"))) }) { Text("Copiar") }
+            }
+        },
+    )
 }
 
 // ---------------------------------------------------------------------- testador do parser
