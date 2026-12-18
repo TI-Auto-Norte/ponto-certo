@@ -54,7 +54,7 @@ data class Settings(
     val restAlertEnabled: Boolean = true,
 
     // Aparência
-    val themeId: String = "neon",
+    val themeId: String = "autonorte",
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val layoutStyle: LayoutStyle = LayoutStyle.HERO,
 

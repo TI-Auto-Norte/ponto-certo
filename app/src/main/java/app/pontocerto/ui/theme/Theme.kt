@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pontocerto.data.ThemeMode
 
-data class Extra(val gradient: List<Color>, val dark: Boolean, val success: Color, val warning: Color, val danger: Color)
+data class Extra(val gradient: List<Color>, val dark: Boolean, val success: Color, val warning: Color, val danger: Color, val ringAccent: Color? = null)
 
 val LocalExtra = staticCompositionLocalOf {
     Extra(listOf(Color.Cyan, Color.Magenta), true, Color.Green, Color.Yellow, Color.Red)
@@ -70,6 +70,7 @@ fun PontoTheme(paletteId: String, mode: ThemeMode, content: @Composable () -> Un
         success = if (dark) Color(0xFF3DDC97) else Color(0xFF0E9F6E),
         warning = if (dark) Color(0xFFFFC145) else Color(0xFFB7791F),
         danger = if (dark) Color(0xFFFF5C7A) else Color(0xFFD7263D),
+        ringAccent = palette.ringAccent,
     )
     CompositionLocalProvider(LocalExtra provides extra) {
         MaterialTheme(colorScheme = scheme, typography = AppTypography, shapes = AppShapes, content = content)

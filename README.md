@@ -16,7 +16,7 @@ você de cumprir os horários.
   **10 min** (5/10/15/20/30) até encontrá-lo ou até o fim da janela (30 min a 3h). Pode ser desligada.
 - **Exclusão manual** da batida (com "Desfazer"). Uma batida excluída não volta na próxima busca.
 - Busca do dia, com opção de **quantos dias para trás** buscar (0 a 30).
-- **Layouts alternativos**: 7 temas de cores (Neon, Aurora, Solar, Oceano, Floresta, Grafite e
+- **Layouts alternativos**: 8 temas de cores (Auto Norte — padrão, Neon, Aurora, Solar, Oceano, Floresta, Grafite e
   Material You), 3 layouts da tela inicial (Arrojado, Linha do tempo, Compacto) e modo claro/escuro/sistema.
 - Responsivo: barra inferior no celular e trilho lateral com grade de 2 colunas em tablet ou paisagem.
 

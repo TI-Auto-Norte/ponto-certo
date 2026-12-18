@@ -18,6 +18,11 @@ data class AppPalette(
     val lightBg: Color,
     val gradient: List<Color>,
     val dynamic: Boolean = false,
+    /** Cores exatas para o modo claro (quando a marca já é escura, não escurecer de novo). */
+    val lightPrimary: Color? = null,
+    val lightSecondary: Color? = null,
+    /** Cor de destaque do anel de progresso no cartão principal. */
+    val ringAccent: Color? = null,
 ) {
     fun scheme(dark: Boolean): ColorScheme = if (dark) darkColorScheme(
         primary = primary,
@@ -46,14 +51,14 @@ data class AppPalette(
         error = Color(0xFFFF5C7A),
         onError = Color.Black,
     ) else lightColorScheme(
-        primary = primary.darken(0.18f),
+        primary = lightPrimary ?: primary.darken(0.18f),
         onPrimary = Color.White,
-        primaryContainer = primary.copy(alpha = 0.18f).compositeOver(Color.White),
-        onPrimaryContainer = primary.darken(0.55f),
-        secondary = secondary.darken(0.15f),
+        primaryContainer = (lightPrimary ?: primary).copy(alpha = 0.14f).compositeOver(Color.White),
+        onPrimaryContainer = (lightPrimary ?: primary).darken(0.45f),
+        secondary = lightSecondary ?: secondary.darken(0.15f),
         onSecondary = Color.White,
-        secondaryContainer = secondary.copy(alpha = 0.16f).compositeOver(Color.White),
-        onSecondaryContainer = secondary.darken(0.55f),
+        secondaryContainer = (lightSecondary ?: secondary).copy(alpha = 0.14f).compositeOver(Color.White),
+        onSecondaryContainer = (lightSecondary ?: secondary).darken(0.45f),
         tertiary = tertiary.darken(0.3f),
         background = lightBg,
         onBackground = Color(0xFF111522),
@@ -85,6 +90,16 @@ fun Color.darken(f: Float) = Color(red * (1 - f), green * (1 - f), blue * (1 - f
 
 object Palettes {
     val all = listOf(
+        // Inspirado na identidade visual da Auto Norte (autonorte.com.br):
+        // azul-marinho #073271, azul #3D5F90, vermelho #D62839 e off-white #F6F5F1.
+        AppPalette(
+            "autonorte", "Auto Norte", "Azul-marinho e vermelho da marca",
+            primary = Color(0xFF6E9BE8), secondary = Color(0xFFFF4A5C), tertiary = Color(0xFF3D5F90),
+            darkBg = Color(0xFF040C1C), darkSurface = Color(0xFF0B1A33), lightBg = Color(0xFFF6F5F1),
+            gradient = listOf(Color(0xFF041D45), Color(0xFF073271), Color(0xFF3D5F90)),
+            lightPrimary = Color(0xFF073271), lightSecondary = Color(0xFFD62839),
+            ringAccent = Color(0xFFFF3B4E),
+        ),
         AppPalette(
             "neon", "Neon", "Ciano e magenta elétricos",
             primary = Color(0xFF22E1FF), secondary = Color(0xFFFF3D9A), tertiary = Color(0xFFB8FF3D),

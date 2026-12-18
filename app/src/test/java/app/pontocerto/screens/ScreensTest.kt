@@ -60,6 +60,8 @@ class ScreensTest {
         Themed(s) { HomeScreen(s, today(s), now, false, false, emptyList(), noop) }
     }
 
+    @Test fun home_autonorte_light() = home(settings.copy(themeId = "autonorte", themeMode = ThemeMode.LIGHT))
+    @Test fun home_autonorte_dark() = home(settings.copy(themeId = "autonorte", themeMode = ThemeMode.DARK))
     @Test fun home_neon_hero() = home(settings.copy(themeId = "neon", themeMode = ThemeMode.DARK))
     @Test fun home_aurora_timeline() = home(settings.copy(themeId = "aurora", themeMode = ThemeMode.DARK, layoutStyle = LayoutStyle.TIMELINE))
     @Test fun home_solar_light_compact() = home(settings.copy(themeId = "solar", themeMode = ThemeMode.LIGHT, layoutStyle = LayoutStyle.COMPACT))

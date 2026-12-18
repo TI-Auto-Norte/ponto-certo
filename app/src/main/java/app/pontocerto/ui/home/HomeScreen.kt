@@ -266,7 +266,11 @@ private fun HeroCard(settings: Settings, state: TodayState, now: LocalDateTime) 
     GradientCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ProgressRing(day.progress, Modifier.size(150.dp)) {
+                val accent = LocalExtra.current.ringAccent
+                ProgressRing(
+                    day.progress, Modifier.size(150.dp),
+                    colors = if (accent != null) listOf(Color.White, accent) else listOf(Color.White, Color.White.copy(alpha = 0.7f)),
+                ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             formatMinutes(day.workedMinutes),
