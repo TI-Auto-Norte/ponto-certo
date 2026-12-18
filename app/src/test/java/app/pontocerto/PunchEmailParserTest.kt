@@ -58,3 +58,39 @@ class PunchEmailParserTest {
         assertTrue(!f.matches("outro@x.com", "Comprovante de Marcação"))
     }
 }
+
+/** Estrutura real do e-mail "Carol: Comprovante Clock-In" (dados pessoais trocados). */
+class ClockInFormatTest {
+    private fun block(nsr: String, data: String, hora: String) = """
+        <div style="background-color:#f6ffc4"><p style="margin-bottom:35px;text-align:center">COMPROVANTE DE REGISTRO DE PONTO DO TRABALHADOR</p>
+        <p style="margin:4px 0">EMPREGADOR: Empresa Exemplo</p><p style="margin:4px 0;display:flex">CNPJ: 12345678000199 NSR: $nsr</p>
+        <p style="margin:4px 0">CEI/CNO/CAEPF: N/A</p><p style="margin:4px 0">LOCAL: <a href="https://maps">Rua Exemplo, 100</a></p>
+        <p style="margin:4px 0">DISPOSITIVO: 2a4e44a2786181bc</p><p style="margin:4px 0">NOME: Fulano de Tal</p>
+        <p style="margin:4px 0">CPF: 12345678900</p><p style="margin:4px 0;display:flex">DATA: $data HORA: $hora</p></div>
+    """
+
+    private val header = """<p style="font-size:20px">Mensagem TOTVS RH Clock-In:</p><p>Olá Fulano,</p>
+        <p>Estamos enviando abaixo as imagens dos comprovantes de suas marcações. </p>"""
+    private val footer = """<p>**Este e-mail é automatico e não deve ser respondido.**</p><p>Time Carol</p>
+        <a href="https://maps">Av. Braz Leme, 1000 - Santana,</a> São Paulo - SP, 02511-000"""
+    private val received = LocalDateTime.of(2026, 12, 17, 20, 13)
+
+    @Test fun umComprovante() {
+        val r = PunchEmailParser.parseAll("Carol: Comprovante Clock-In", listOf(header + block("100003", "17/12/2026", "19:58") + footer), received, true)
+        assertEquals(1, r.size)
+        assertEquals(LocalDateTime.of(2026, 12, 17, 19, 58), r[0].dateTime)
+        assertEquals("100003", r[0].nsr)
+    }
+
+    @Test fun variosComprovantesNoMesmoEmail() {
+        val body = header + block("100004", "17/12/2026", "07:59") + block("100005", "17/12/2026", "12:01") + footer
+        val r = PunchEmailParser.parseAll("Carol: Comprovante Clock-In", listOf(body), received, true)
+        assertEquals(listOf("100004", "100005"), r.map { it.nsr })
+        assertEquals(LocalDateTime.of(2026, 12, 17, 12, 1), r[1].dateTime)
+    }
+
+    @Test fun filtroPadraoAceitaCarol() {
+        val d = app.pontocerto.data.Settings()
+        assertTrue(MailFilter(d.senderFilter, d.subjectFilter).matches("Carol <naoresponda@carol.ai>", "Carol: Comprovante Clock-In"))
+    }
+}

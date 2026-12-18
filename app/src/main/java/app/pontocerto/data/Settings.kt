@@ -33,8 +33,8 @@ data class Settings(
     val provider: MailProvider = MailProvider.GOOGLE,
     val email: String = "",
     val imapHost: String = "imap.gmail.com",
-    val senderFilter: String = "",
-    val subjectFilter: String = "ponto",
+    val senderFilter: String = "carol",
+    val subjectFilter: String = "comprovante, clock-in",
     val daysBack: Int = 0,
     val useReceivedTimeFallback: Boolean = true,
 

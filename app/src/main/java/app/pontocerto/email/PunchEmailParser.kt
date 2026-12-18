@@ -37,6 +37,36 @@ object PunchEmailParser {
     private val positive = Regex("""(?i)marca[çc][ãa]o|registr|batida|ponto|hora|entrada|sa[íi]da""")
     private val negative = Regex("""(?i)emiss|emitid|gerad|envi|impress|validade""")
 
+    /** Formato do TOTVS RH Clock-In (Carol): "NSR: 100003 ... DATA: 17/12/2026 HORA: 19:58". */
+    private val clockIn = Regex("""(?i)DATA:\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*HORA:\s*(\d{1,2}):(\d{2})(?::(\d{2}))?""")
+
+    /**
+     * Extrai todas as batidas do e-mail. Um e-mail da Carol pode trazer mais de um
+     * comprovante; cada bloco "DATA/HORA" vira uma batida, com o NSR do próprio bloco.
+     * Se o formato Clock-In não for encontrado, usa o leitor genérico ([parse]).
+     */
+    fun parseAll(
+        subject: String,
+        bodies: List<String>,
+        received: LocalDateTime?,
+        allowReceivedFallback: Boolean,
+    ): List<ParsedPunch> {
+        val text = (listOf(subject) + bodies).joinToString("\n") { normalize(it) }
+        val matches = clockIn.findAll(text).toList()
+        if (matches.isNotEmpty()) {
+            val nsrs = nsrRegex.findAll(text).toList()
+            var prevEnd = 0
+            return matches.mapNotNull { m ->
+                val g = m.groupValues
+                val dt = build(g[3], g[2], g[1], g[4], g[5], g[6])
+                val nsr = nsrs.lastOrNull { it.range.first in prevEnd until m.range.first }?.groupValues?.get(1)
+                prevEnd = m.range.last
+                dt?.let { ParsedPunch(it, nsr, fromReceivedTime = false) }
+            }.distinctBy { it.nsr ?: it.dateTime.toString() }
+        }
+        return listOfNotNull(parse(subject, bodies, received, allowReceivedFallback))
+    }
+
     private data class Candidate(val dt: LocalDateTime, val start: Int, var score: Int = 0)
 
     fun parse(

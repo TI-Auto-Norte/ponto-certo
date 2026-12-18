@@ -210,7 +210,7 @@ fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
                 LocalTextField("Remetente contém (opcional)", s.senderFilter) { v -> up { it.copy(senderFilter = v) } }
                 Spacer(Modifier.height(8.dp))
                 LocalTextField("Assunto contém", s.subjectFilter) { v -> up { it.copy(subjectFilter = v) } }
-                Hint("Separe alternativas por vírgula. Ex.: assunto \"ponto, marcação, comprovante\"; remetente \"carol, totvs, clockin\".")
+                Hint("Separe alternativas por vírgula. Padrão Carol/TOTVS: remetente \"carol\" (naoresponda@carol.ai) e assunto \"Comprovante Clock-In\".")
                 Divider()
                 Text("Buscar dias anteriores", style = MaterialTheme.typography.bodyLarge)
                 Text(
@@ -566,8 +566,8 @@ private fun PermRow(title: String, subtitle: String, ok: Boolean, onFix: () -> U
 private fun ParserTestDialog(s: Settings, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }
     val result = remember(text) {
-        if (text.isBlank()) null
-        else PunchEmailParser.parse("", listOf(text), LocalDateTime.now(), allowReceivedFallback = false)
+        if (text.isBlank()) emptyList()
+        else PunchEmailParser.parseAll("", listOf(text), LocalDateTime.now(), allowReceivedFallback = false)
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -583,10 +583,11 @@ private fun ParserTestDialog(s: Settings, onDismiss: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 when {
                     text.isBlank() -> {}
-                    result == null -> Text("Nenhuma data/hora reconhecida.", color = LocalExtra.current.danger)
+                    result.isEmpty() -> Text("Nenhuma data/hora reconhecida.", color = LocalExtra.current.danger)
                     else -> Text(
-                        "✓ Batida: ${result.dateTime.toLocalDate().format(BR_DATE)} às ${result.dateTime.hhmm()}" +
-                            (result.nsr?.let { "\nNSR: $it" } ?: ""),
+                        result.joinToString("\n") { r ->
+                            "✓ ${r.dateTime.toLocalDate().format(BR_DATE)} às ${r.dateTime.hhmm()}" + (r.nsr?.let { " · NSR $it" } ?: "")
+                        },
                         color = LocalExtra.current.success, fontWeight = FontWeight.SemiBold,
                     )
                 }

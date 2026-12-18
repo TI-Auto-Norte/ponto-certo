@@ -66,18 +66,22 @@ class PunchRepository(
             val messages = source(s).fetch(since, MailFilter(s.senderFilter, s.subjectFilter))
             val added = mutableListOf<Punch>()
             for (m in messages) {
-                if (dao.countByMessage(m.id) > 0) continue // já importado (ou excluído pelo usuário)
                 val received = LocalDateTime.ofInstant(m.received, zone)
-                val parsed = PunchEmailParser.parse(m.subject, m.texts, received, s.useReceivedTimeFallback) ?: continue
-                val punch = Punch(
-                    timestamp = parsed.dateTime.toEpochMillis(),
-                    source = PunchSource.EMAIL,
-                    messageId = m.id,
-                    nsr = parsed.nsr,
-                    note = if (parsed.fromReceivedTime) "Horário de recebimento do e-mail" else null,
-                )
-                val id = dao.insert(punch)
-                if (id > 0) added += punch.copy(id = id)
+                val parsed = PunchEmailParser.parseAll(m.subject, m.texts, received, s.useReceivedTimeFallback)
+                parsed.forEachIndexed { i, pp ->
+                    // Chave única por comprovante: NSR quando houver; senão e-mail + posição.
+                    val key = pp.nsr?.let { "nsr:$it" } ?: if (i == 0) m.id else "${m.id}#$i"
+                    if (dao.countByMessage(key) > 0) return@forEachIndexed // já importado ou excluído
+                    val punch = Punch(
+                        timestamp = pp.dateTime.toEpochMillis(),
+                        source = PunchSource.EMAIL,
+                        messageId = key,
+                        nsr = pp.nsr,
+                        note = if (pp.fromReceivedTime) "Horário de recebimento do e-mail" else null,
+                    )
+                    val id = dao.insert(punch)
+                    if (id > 0) added += punch.copy(id = id)
+                }
             }
             SyncResult(newPunches = added, scanned = messages.size)
         } catch (e: ConsentRequiredException) {

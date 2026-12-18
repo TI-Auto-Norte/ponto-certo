@@ -42,8 +42,11 @@ ignora datas de "emissão" e "envio" e extrai o **NSR**. Se nada for encontrado,
 hora de recebimento do e-mail (opção nas configurações).
 
 Ajuste os filtros em **Ajustes → Conta de e-mail**:
-- *Assunto contém*: ex. `ponto, marcação, comprovante`
-- *Remetente contém*: ex. `carol, totvs, clockin`
+- *Assunto contém*: padrão `comprovante, clock-in` (assunto real: "Carol: Comprovante Clock-In")
+- *Remetente contém*: padrão `carol` (remetente real: naoresponda@carol.ai)
+
+No formato Clock-In (`NSR: 100003 … DATA: 17/12/2026 HORA: 19:58`), cada bloco do e-mail vira uma batida.
+O NSR evita duplicidade, mesmo que o comprovante chegue mais de uma vez.
 
 ## Conectar o Gmail
 
