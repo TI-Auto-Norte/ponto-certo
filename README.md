@@ -20,6 +20,14 @@ você de cumprir os horários.
   Material You), 3 layouts da tela inicial (Arrojado, Linha do tempo, Compacto) e modo claro/escuro/sistema.
 - Responsivo: barra inferior no celular e trilho lateral com grade de 2 colunas em tablet ou paisagem.
 
+**Widgets**
+- **Próxima batida (2×1)**: próxima batida com horário previsto, horas trabalhadas ao vivo e um ponto de status.
+- **Meu dia (4×2)**: horas trabalhadas, quanto falta, saída prevista, as 4 batidas do dia, botão Atualizar e uma
+  carinha de humor: 😊 em dia · 😐 na hora de bater · 😠 atrasado · 🤬 mais de 30 min de atraso.
+- Os dois seguem o tema escolhido no app. Eles se atualizam a cada batida encontrada, lançada ou excluída,
+  a cada mudança nas configurações e nos horários em que a carinha muda. As horas correm ao vivo pelo cronômetro do sistema.
+- Para regenerar as pré-visualizações: `./gradlew recordPaparazziDebug --tests '*WidgetPreviewTest*'`.
+
 **Extras incluídos**
 - Contador de horas trabalhadas ao vivo, com anel de progresso, **saldo do dia** e **saída prevista**
   (recalculada com as batidas reais).

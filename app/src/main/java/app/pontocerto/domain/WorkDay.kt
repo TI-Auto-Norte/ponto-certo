@@ -168,6 +168,34 @@ object WorkDayCalculator {
     }
 }
 
+/** Humor do widget conforme a próxima batida. */
+enum class Mood { HAPPY, SERIOUS, ANGRY, FURIOUS }
+
+data class MoodState(val mood: Mood, val lateMinutes: Long = 0)
+
+fun WorkDay.mood(now: LocalDateTime): MoodState {
+    val next = nextSlot ?: return MoodState(Mood.HAPPY)
+    if (!isWorkDay || date != now.toLocalDate()) return MoodState(Mood.HAPPY)
+    return when (next.status) {
+        SlotStatus.DUE -> MoodState(Mood.SERIOUS)
+        SlotStatus.MISSED -> {
+            val late = Duration.between(next.expected, now).toMinutes()
+            MoodState(if (late > 30) Mood.FURIOUS else Mood.ANGRY, late)
+        }
+        else -> MoodState(Mood.HAPPY)
+    }
+}
+
+/** Minutos trabalhados com precisão de milissegundos (para o cronômetro do widget). */
+fun WorkDay.workedMillis(now: LocalDateTime): Long {
+    var ms = 0L
+    punches.chunked(2).forEach { pair ->
+        val end = pair.getOrNull(1)?.timestamp ?: if (date == now.toLocalDate()) now.toEpochMillis() else pair[0].timestamp
+        ms += (end - pair[0].timestamp).coerceAtLeast(0)
+    }
+    return ms
+}
+
 fun formatMinutes(min: Long, signed: Boolean = false): String {
     val sign = when {
         min < 0 -> "-"

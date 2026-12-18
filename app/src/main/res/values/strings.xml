@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Ponto Certo</string>
+    <string name="widget_small_name">Próxima batida</string>
+    <string name="widget_small_desc">Próxima batida, horário previsto e horas trabalhadas</string>
+    <string name="widget_day_name">Meu dia</string>
+    <string name="widget_day_desc">As 4 batidas do dia, saldo, saída prevista e seu humor do ponto</string>
 </resources>

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import app.pontocerto.PontoApp
+import app.pontocerto.widget.PontoWidgets
 import app.pontocerto.data.Punch
 import app.pontocerto.data.Settings
 import app.pontocerto.domain.Slot
@@ -15,7 +16,11 @@ import app.pontocerto.domain.toLocalDateTime
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-enum class EventType { REMINDER, SEARCH_START, LATE, OVERTIME }
+enum class EventType {
+    REMINDER, SEARCH_START, LATE, OVERTIME,
+    /** Só atualizam o widget quando a carinha muda (hora de bater, atraso, atraso > 30 min). */
+    WIDGET_DUE, WIDGET_LATE, WIDGET_FURIOUS,
+}
 
 class ReminderScheduler(private val context: Context) {
 
@@ -65,13 +70,8 @@ class ReminderScheduler(private val context: Context) {
         }
         if (!scheduledSomething) {
             // Agenda a entrada do próximo dia útil.
-            var d = today.plusDays(1)
-            repeat(7) {
-                if (d.dayOfWeek in s.workDays) {
-                    scheduleSlot(s, Slot.ENTRADA, d.atTime(s.entryTime), now)
-                    return@repeat
-                }
-                d = d.plusDays(1)
+            (1L..7L).map { today.plusDays(it) }.firstOrNull { it.dayOfWeek in s.workDays }?.let { d ->
+                scheduleSlot(s, Slot.ENTRADA, d.atTime(s.entryTime), now)
             }
         }
 
@@ -83,6 +83,20 @@ class ReminderScheduler(private val context: Context) {
                 }
             }
         }
+
+        // Momentos em que a carinha do widget muda + redesenho imediato.
+        if (today.dayOfWeek in s.workDays) {
+            pendingSlot(s, today, punches)?.let { (slot, exp) ->
+                val tol = s.toleranceMinutes.toLong()
+                val dueAt = exp.minusMinutes(maxOf(s.alarmMinutesBefore.toLong(), tol))
+                listOf(
+                    EventType.WIDGET_DUE to dueAt,
+                    EventType.WIDGET_LATE to exp.plusMinutes(tol + 1),
+                    EventType.WIDGET_FURIOUS to exp.plusMinutes(31),
+                ).forEach { (t, at) -> if (at.isAfter(now)) set(t, slot, at) }
+            }
+        }
+        PontoWidgets.updateAll(context)
     }
 
     private fun scheduleSlot(s: Settings, slot: Slot, expected: LocalDateTime, now: LocalDateTime): Boolean {

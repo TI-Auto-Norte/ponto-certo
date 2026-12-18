@@ -65,6 +65,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     withSyncAction = true,
                 )
             }
+            EventType.WIDGET_DUE, EventType.WIDGET_LATE, EventType.WIDGET_FURIOUS -> Unit // só redesenha
             EventType.OVERTIME -> if (punches.size % 2 == 1) {
                 Notifications.show(
                     context, Notifications.ID_ALERT + 9, Notifications.CH_ALERT,
