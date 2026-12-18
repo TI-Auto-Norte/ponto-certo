@@ -35,6 +35,7 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -71,11 +72,9 @@ class DayWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val data = WidgetData.load(context)
-        provideContent {
-            // Se o usuário encolher o widget, cai para o layout pequeno.
-            val size = LocalSize.current
-            if (size.height < 96.dp || size.width < 200.dp) SmallContent(data) else DayContent(data)
-        }
+        // Sempre o layout completo: ele se adapta ao tamanho (nunca troca pelo pequeno, já que
+        // alguns launchers informam tamanhos diferentes a cada atualização).
+        provideContent { DayContent(data) }
     }
 }
 
@@ -181,21 +180,27 @@ private fun subline(data: WidgetData): String {
     return if (d.nextSlot != null && bal < 0) "Faltam ${formatMinutes(-bal)}$exit" else "Saldo ${formatMinutes(bal, true)}$exit"
 }
 
+/** Escala do conteúdo conforme a altura disponível. */
+private fun scaleFor(height: androidx.compose.ui.unit.Dp, base: Float, step: Float): Float =
+    (1f + ((height.value - base) / step).coerceAtLeast(0f) * 0.25f).coerceAtMost(1.75f)
+
 @Composable
 fun SmallContent(data: WidgetData) {
     val c = data.colors
+    val k = minOf(scaleFor(LocalSize.current.height, 64f, 40f), (LocalSize.current.width.value / 180f).coerceAtLeast(1f))
     WidgetSurface(data) {
         Row(
-            GlanceModifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp),
+            GlanceModifier.fillMaxSize().padding(horizontal = (14 * k).dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(GlanceModifier.size(12.dp).cornerRadius(6.dp).background(ColorProvider(moodColor(data)))) {}
-            Spacer(GlanceModifier.width(10.dp))
+            val dot = (12 * k).dp
+            Box(GlanceModifier.size(dot).cornerRadius(dot / 2).background(ColorProvider(moodColor(data)))) {}
+            Spacer(GlanceModifier.width((10 * k).dp))
             Column(GlanceModifier.defaultWeight()) {
-                T(headline(data), c.content, 16, bold = true)
+                T(headline(data), c.content, (16 * k).toInt(), bold = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Worked(data, 13f)
-                    T(if (data.day.isOpen) "  trabalhando" else "  trabalhadas", c.muted, 12)
+                    Worked(data, 13f * k)
+                    T(if (data.day.isOpen) "  trabalhando" else "  trabalhadas", c.muted, (12 * k).toInt())
                 }
             }
         }
@@ -206,6 +211,10 @@ fun SmallContent(data: WidgetData) {
 fun DayContent(data: WidgetData) {
     val c = data.colors
     val d = data.day
+    val size = LocalSize.current
+    val compact = size.height < 125.dp
+    // Cresce com a altura, mas sem passar do que cabe na largura (4 batidas lado a lado).
+    val k = if (compact) 1f else minOf(scaleFor(size.height, 160f, 60f), (size.width.value / 300f).coerceAtLeast(1f))
     val face = when (data.mood.mood) {
         Mood.HAPPY -> R.drawable.widget_face_happy
         Mood.SERIOUS -> R.drawable.widget_face_serious
@@ -215,31 +224,33 @@ fun DayContent(data: WidgetData) {
     val date = data.now.dayOfWeek.getDisplayName(JTextStyle.SHORT, ptBR).replace(".", "").uppercase() +
         " " + "%02d/%02d".format(data.now.dayOfMonth, data.now.monthValue)
     WidgetSurface(data) {
-        Column(GlanceModifier.fillMaxSize().padding(14.dp)) {
+        Column(GlanceModifier.fillMaxSize().padding(if (compact) 10.dp else (14 * k).dp)) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(GlanceModifier.defaultWeight()) {
-                    T("HOJE · $date", c.muted, 11, bold = true)
-                    Worked(data, 26f)
-                    T(subline(data), c.muted, 12)
+                    T("HOJE · $date", c.muted, (11 * k).toInt(), bold = true)
+                    Worked(data, (if (compact) 22f else 26f) * k)
+                    T(subline(data), c.muted, (12 * k).toInt())
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(ImageProvider(face), moodLabel(data), GlanceModifier.size(48.dp))
-                    T(moodLabel(data), c.content, 11, bold = true)
+                    Image(ImageProvider(face), moodLabel(data), GlanceModifier.size(((if (compact) 40 else 48) * k).dp))
+                    T(moodLabel(data), c.content, (11 * k).toInt(), bold = true)
                 }
                 Spacer(GlanceModifier.width(8.dp))
+                val btn = (34 * k).dp
                 Box(
-                    GlanceModifier.size(34.dp).cornerRadius(17.dp).background(ColorProvider(c.chip))
+                    GlanceModifier.size(btn).cornerRadius(btn / 2).background(ColorProvider(c.chip))
                         .clickable(actionRunCallback<RefreshAction>()),
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
                         ImageProvider(R.drawable.widget_ic_refresh), "Atualizar batidas",
-                        GlanceModifier.size(20.dp), colorFilter = ColorFilter.tint(ColorProvider(c.content)),
+                        GlanceModifier.size((20 * k).dp), colorFilter = ColorFilter.tint(ColorProvider(c.content)),
                     )
                 }
             }
-            Spacer(GlanceModifier.height(10.dp))
-            Row(GlanceModifier.fillMaxWidth()) {
+            Spacer(GlanceModifier.height(if (compact) 6.dp else (10 * k).dp))
+            // As batidas ocupam toda a altura restante: sem espaço vazio no rodapé.
+            Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
                 d.slots.forEachIndexed { i, s ->
                     if (i > 0) Spacer(GlanceModifier.width(6.dp))
                     val dot = when (s.status) {
@@ -250,20 +261,32 @@ fun DayContent(data: WidgetData) {
                         SlotStatus.UPCOMING -> c.muted.copy(alpha = 0.45f)
                     }
                     Column(
-                        GlanceModifier.defaultWeight().cornerRadius(12.dp).background(ColorProvider(c.chip))
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        GlanceModifier.defaultWeight().fillMaxHeight().cornerRadius(12.dp).background(ColorProvider(c.chip))
+                            .padding(horizontal = 8.dp, vertical = if (compact) 4.dp else 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(GlanceModifier.size(7.dp).cornerRadius(4.dp).background(ColorProvider(dot))) {}
-                            Spacer(GlanceModifier.width(4.dp))
-                            T(s.slot.short, c.muted, 10, bold = true)
-                        }
+                        val ds = (7 * k).dp
                         val real = s.punch?.timestamp?.toLocalDateTime()?.hhmm()
-                        T(real ?: (data.expected[s.slot] ?: s.expected).hhmm(), if (real != null) c.content else c.muted.copy(alpha = 0.55f), 15, bold = real != null)
+                        val time = real ?: (data.expected[s.slot] ?: s.expected).hhmm()
+                        val timeColor = if (real != null) c.content else c.muted.copy(alpha = 0.55f)
+                        if (compact) {
+                            // Pouca altura: só o ponto de status e o horário, na mesma linha.
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(GlanceModifier.size(ds).cornerRadius(ds / 2).background(ColorProvider(dot))) {}
+                                Spacer(GlanceModifier.width(4.dp))
+                                T(time, timeColor, 13, bold = real != null)
+                            }
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(GlanceModifier.size(ds).cornerRadius(ds / 2).background(ColorProvider(dot))) {}
+                                Spacer(GlanceModifier.width(4.dp))
+                                T(s.slot.short, c.muted, (10 * k).toInt(), bold = true)
+                            }
+                            T(time, timeColor, (15 * k).toInt(), bold = real != null)
+                        }
                     }
                 }
             }
         }
     }
 }
-

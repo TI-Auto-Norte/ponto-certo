@@ -121,6 +121,19 @@ class WidgetPreviewTest {
         )
     }
 
+    /** Tamanhos reais de tela inicial: o conteúdo precisa preencher o widget. */
+    @Test fun tamanhos() {
+        val d = data("autonorte", true, t(15, 42), t(7, 58), t(12, 3), t(13, 1))
+        paparazzi.snapshot(
+            screen(
+                "Médio baixo 300×110" to widget(300, 110) { DayContent(d) },
+                "Médio 4×2 340×190" to widget(340, 190) { DayContent(d) },
+                "Médio alto 340×260" to widget(340, 260) { DayContent(d) },
+                "Pequeno esticado 340×120" to widget(340, 120) { SmallContent(d) },
+            )
+        )
+    }
+
     /** Imagens da lista de widgets do celular (previewImage). */
     @Test fun picker_small() {
         paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenWidth = 600, screenHeight = 192, orientation = com.android.resources.ScreenOrientation.LANDSCAPE))
