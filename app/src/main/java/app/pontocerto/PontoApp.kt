@@ -1,0 +1,43 @@
+package app.pontocerto
+
+import android.app.Application
+import app.pontocerto.data.AppDatabase
+import app.pontocerto.data.PunchRepository
+import app.pontocerto.data.SettingsStore
+import app.pontocerto.scheduling.Notifications
+import app.pontocerto.scheduling.ReminderScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+class PontoApp : Application() {
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val database by lazy { AppDatabase.build(this) }
+    val settingsStore by lazy { SettingsStore(this) }
+    val repository by lazy { PunchRepository(this, database.punchDao(), settingsStore) }
+    val scheduler by lazy { ReminderScheduler(this) }
+
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+        Notifications.createChannels(this)
+        // Reagenda lembretes sempre que configurações relevantes mudarem.
+        appScope.launch {
+            settingsStore.settings
+                .map { it.copy(lastSyncAt = 0, lastSyncError = null, themeId = "", layoutStyle = it.layoutStyle, themeMode = it.themeMode) }
+                .distinctUntilChanged()
+                .debounce(500)
+                .collect { scheduler.rescheduleAll() }
+        }
+    }
+
+    companion object {
+        lateinit var instance: PontoApp
+            private set
+    }
+}

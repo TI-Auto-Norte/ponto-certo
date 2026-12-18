@@ -1,0 +1,94 @@
+# Ponto Certo — lembrete e conferência de ponto
+
+App Android (Kotlin + Jetpack Compose + Material 3) que lê no Gmail os comprovantes de
+marcação de ponto (TOTVS Clock In / Carol), lança as batidas automaticamente e lembra
+você de cumprir os horários.
+
+## Funcionalidades
+
+**Pedido original**
+- Configuração de **carga horária semanal**, dias de trabalho, **entrada**, **início e tempo de almoço**,
+  **saída** e **tolerância**.
+- **Conta de e-mail** para buscar os comprovantes: Google (OAuth, somente leitura) ou IMAP com senha de app.
+- **Alarmes** antes de cada batida (antecedência configurável).
+- Botão **Atualizar** para buscar as batidas na hora.
+- **Busca automática**: ao chegar o horário de uma batida, o app procura o comprovante a cada
+  **10 min** (5/10/15/20/30) até encontrá-lo ou até o fim da janela (30 min a 3h). Pode ser desligada.
+- **Exclusão manual** da batida (com "Desfazer"). Uma batida excluída não volta na próxima busca.
+- Busca do dia, com opção de **quantos dias para trás** buscar (0 a 30).
+- **Layouts alternativos**: 7 temas de cores (Neon, Aurora, Solar, Oceano, Floresta, Grafite e
+  Material You), 3 layouts da tela inicial (Arrojado, Linha do tempo, Compacto) e modo claro/escuro/sistema.
+- Responsivo: barra inferior no celular e trilho lateral com grade de 2 colunas em tablet ou paisagem.
+
+**Extras incluídos**
+- Contador de horas trabalhadas ao vivo, com anel de progresso, **saldo do dia** e **saída prevista**
+  (recalculada com as batidas reais).
+- **Volta do almoço inteligente**: o lembrete usa a hora real em que você saiu para almoçar.
+- **Alerta de atraso** quando passa da tolerância sem comprovante, e notificação **"batida registrada"**.
+- **Alerta de hora extra** ao chegar a 2h além da jornada.
+- Avisos de **interjornada < 11h** e **intervalo < 1h** (CLT).
+- **Lançamento manual** de batida, em qualquer dia.
+- **Histórico** de 7, 30 ou 90 dias, com **banco de horas**, gráfico por dia e detalhes de cada dia.
+- **Exportar CSV** das batidas.
+- **Testar leitor**: cole o texto de um comprovante e veja o que o app reconhece.
+- Leitura de **PDF anexado** ao e-mail, quando o comprovante vier assim.
+- Painel de **permissões** (notificações, alarmes exatos e bateria).
+
+## Como o comprovante é lido
+`email/PunchEmailParser.kt` procura no assunto, no corpo (HTML ou texto) e nos PDFs anexos
+padrões como `18/12/2026 08:01`, `Data: 18/12/2026 Hora: 08:01`, `às 08:01:33` e ISO
+`2026-12-18T08:01`. Ele dá preferência a trechos perto de "marcação", "registro" ou "batida",
+ignora datas de "emissão" e "envio" e extrai o **NSR**. Se nada for encontrado, pode usar a
+hora de recebimento do e-mail (opção nas configurações).
+
+Ajuste os filtros em **Ajustes → Conta de e-mail**:
+- *Assunto contém*: ex. `ponto, marcação, comprovante`
+- *Remetente contém*: ex. `carol, totvs, clockin`
+
+## Conectar o Gmail
+
+### Opção A: IMAP com senha de app (mais simples)
+1. Na conta Google, ative a **verificação em duas etapas**.
+2. Gere uma senha em <https://myaccount.google.com/apppasswords>.
+3. No app: Ajustes → Conta de e-mail → **IMAP**, informe o e-mail e a senha de app.
+   A senha fica criptografada no aparelho (EncryptedSharedPreferences).
+
+> Contas Google Workspace corporativas podem ter o IMAP ou as senhas de app bloqueados pelo
+> administrador. Nesse caso use a opção B.
+
+### Opção B: Conta Google (OAuth, somente leitura)
+1. No [Google Cloud Console](https://console.cloud.google.com/), crie um projeto e ative a **Gmail API**.
+2. Configure a **tela de consentimento OAuth** (Interna para Workspace, ou Externa em modo
+   "Teste" com o seu e-mail como usuário de teste) e adicione o escopo `gmail.readonly`.
+3. Crie uma credencial **OAuth Client ID → Android** com:
+   - Nome do pacote: `app.pontocerto`
+   - SHA-1 da chave que assina o APK (`./gradlew signingReport`).
+4. No app: Ajustes → Google → **Conectar e autorizar Gmail**.
+
+## Compilar
+Requisitos: JDK 17+ e Android SDK (plataforma 35).
+```bash
+./gradlew assembleRelease          # APK em app/build/outputs/apk/release/
+./gradlew testDebugUnitTest        # testes do leitor e dos cálculos
+./gradlew recordPaparazziDebug     # gera as capturas em app/src/test/snapshots/images
+```
+O build de release está assinado com a chave de debug para ser instalável. Para publicar,
+configure uma keystore própria em `app/build.gradle.kts`.
+
+## Estrutura
+```
+app/src/main/java/app/pontocerto/
+├── data/        Room (batidas), DataStore (configurações), repositório e sincronização
+├── domain/      cálculo da jornada: status das batidas, saldo, saída prevista
+├── email/       leitor do comprovante, Gmail API, IMAP, PDF
+├── scheduling/  alarmes (AlarmManager), busca automática (WorkManager), notificações, boot
+└── ui/          telas Hoje, Histórico e Ajustes, temas e componentes
+```
+
+## Confiabilidade
+O Android pode adiar alarmes e tarefas em segundo plano. Para lembretes pontuais:
+- Permita **alarmes exatos** e **notificações**.
+- Tire o app da **otimização de bateria**. Alguns fabricantes (Xiaomi, Samsung, Motorola) têm
+  ajustes extras de "inicialização automática".
+
+Todos esses atalhos estão em Ajustes → Permissões.

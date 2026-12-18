@@ -1,0 +1,602 @@
+package app.pontocerto.ui.settings
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings as AndroidSettings
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import app.pontocerto.PontoApp
+import app.pontocerto.data.LayoutStyle
+import app.pontocerto.data.MailProvider
+import app.pontocerto.data.Settings
+import app.pontocerto.data.ThemeMode
+import app.pontocerto.domain.formatMinutes
+import app.pontocerto.domain.hhmm
+import app.pontocerto.email.PunchEmailParser
+import app.pontocerto.ui.components.BR_DATE
+import app.pontocerto.ui.components.SectionTitle
+import app.pontocerto.ui.components.SurfaceCard
+import app.pontocerto.ui.components.TimePickerDialog
+import app.pontocerto.ui.theme.LocalExtra
+import app.pontocerto.ui.theme.Palettes
+import app.pontocerto.ui.theme.Tabular
+import java.time.DayOfWeek
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+data class SettingsActions(
+    val update: ((Settings) -> Settings) -> Unit,
+    val imapPassword: () -> String,
+    val setImapPassword: (String) -> Unit,
+    val connectGoogle: () -> Unit,
+    val syncNow: (Int) -> Unit,
+    val requestNotifications: () -> Unit,
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
+    val up = actions.update
+    var timeEdit by remember { mutableStateOf<Triple<String, LocalTime, (LocalTime) -> Unit>?>(null) }
+    timeEdit?.let { (title, t, set) -> TimePickerDialog(title, t, set) { timeEdit = null } }
+    var parserTest by remember { mutableStateOf(false) }
+    if (parserTest) ParserTestDialog(s) { parserTest = false }
+
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(if (wide) 2 else 1),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 100.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Text("Configurações", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
+        }
+
+        // ------------------------------------------------------------------ Jornada
+        item {
+            Section("Jornada") {
+                Stepper(
+                    "Carga horária semanal", "${fmtHours(s.weeklyHours)}h",
+                    onMinus = { up { it.copy(weeklyHours = (it.weeklyHours - 0.5).coerceAtLeast(1.0)) } },
+                    onPlus = { up { it.copy(weeklyHours = (it.weeklyHours + 0.5).coerceAtMost(80.0)) } },
+                )
+                Divider()
+                Text("Dias de trabalho", style = MaterialTheme.typography.bodyLarge)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val names = listOf("S", "T", "Q", "Q", "S", "S", "D")
+                    DayOfWeek.entries.forEachIndexed { i, d ->
+                        val on = d in s.workDays
+                        Box(
+                            Modifier.size(38.dp).clip(CircleShape)
+                                .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { up { it.copy(workDays = if (on) it.workDays - d else it.workDays + d) } },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(names[i], color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Divider()
+                TimeRow("Horário de entrada", s.entryTime) { timeEdit = Triple("Entrada", s.entryTime) { t -> up { it.copy(entryTime = t) } } }
+                TimeRow("Início do almoço", s.lunchStart) { timeEdit = Triple("Início do almoço", s.lunchStart) { t -> up { it.copy(lunchStart = t) } } }
+                Stepper(
+                    "Tempo de almoço", "${s.lunchMinutes} min",
+                    onMinus = { up { it.copy(lunchMinutes = (it.lunchMinutes - 5).coerceAtLeast(0)) } },
+                    onPlus = { up { it.copy(lunchMinutes = (it.lunchMinutes + 5).coerceAtMost(240)) } },
+                )
+                TimeRow("Horário de saída", s.exitTime) { timeEdit = Triple("Saída", s.exitTime) { t -> up { it.copy(exitTime = t) } } }
+                Divider()
+                Stepper(
+                    "Tolerância do ponto", "${s.toleranceMinutes} min",
+                    onMinus = { up { it.copy(toleranceMinutes = (it.toleranceMinutes - 1).coerceAtLeast(0)) } },
+                    onPlus = { up { it.copy(toleranceMinutes = (it.toleranceMinutes + 1).coerceAtMost(60)) } },
+                )
+                val mismatch = kotlin.math.abs(s.scheduledMinutes - s.dailyTargetMinutes) > 5
+                Hint(
+                    "Carga diária: ${formatMinutes(s.dailyTargetMinutes.toLong())} · horários somam ${formatMinutes(s.scheduledMinutes.toLong())}" +
+                        if (mismatch) "\nOs horários não fecham com a carga semanal; o saldo usa a carga semanal." else "",
+                    warn = mismatch,
+                )
+            }
+        }
+
+        // ------------------------------------------------------------------ E-mail
+        item {
+            Section("Conta de e-mail") {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    MailProvider.entries.forEachIndexed { i, p ->
+                        SegmentedButton(
+                            selected = s.provider == p,
+                            onClick = { up { it.copy(provider = p) } },
+                            shape = SegmentedButtonDefaults.itemShape(i, MailProvider.entries.size),
+                        ) { Text(if (p == MailProvider.GOOGLE) "Google" else "IMAP", maxLines = 1) }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                LocalTextField("E-mail", s.email, KeyboardType.Email) { v -> up { it.copy(email = v) } }
+                if (s.provider == MailProvider.GOOGLE) {
+                    Spacer(Modifier.height(10.dp))
+                    Button(onClick = actions.connectGoogle, modifier = Modifier.fillMaxWidth(), enabled = s.email.isNotBlank()) {
+                        Text("Conectar e autorizar Gmail")
+                    }
+                    Hint("Acesso somente leitura (gmail.readonly). Requer o Client ID OAuth configurado — veja o README.")
+                } else {
+                    Spacer(Modifier.height(10.dp))
+                    LocalTextField("Servidor IMAP", s.imapHost) { v -> up { it.copy(imapHost = v) } }
+                    Spacer(Modifier.height(10.dp))
+                    PasswordField(actions.imapPassword(), actions.setImapPassword)
+                    Hint("No Gmail: ative a verificação em 2 etapas e gere uma senha de app em myaccount.google.com/apppasswords. A senha fica criptografada no aparelho.")
+                }
+                Divider()
+                Text("Filtros do comprovante", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(8.dp))
+                LocalTextField("Remetente contém (opcional)", s.senderFilter) { v -> up { it.copy(senderFilter = v) } }
+                Spacer(Modifier.height(8.dp))
+                LocalTextField("Assunto contém", s.subjectFilter) { v -> up { it.copy(subjectFilter = v) } }
+                Hint("Separe alternativas por vírgula. Ex.: assunto \"ponto, marcação, comprovante\"; remetente \"carol, totvs, clockin\".")
+                Divider()
+                Text("Buscar dias anteriores", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    if (s.daysBack == 0) "Somente hoje" else "Hoje e os ${s.daysBack} dias anteriores",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+                )
+                var back by remember(s.daysBack) { mutableIntStateOf(s.daysBack) }
+                Slider(
+                    value = back.toFloat(), onValueChange = { back = it.toInt() },
+                    onValueChangeFinished = { up { it.copy(daysBack = back) } },
+                    valueRange = 0f..30f, steps = 29,
+                )
+                SwitchRow(
+                    "Usar hora de recebimento", "Se o comprovante não tiver horário legível, usa a hora em que o e-mail chegou",
+                    s.useReceivedTimeFallback,
+                ) { v -> up { it.copy(useReceivedTimeFallback = v) } }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = { actions.syncNow(s.daysBack) }, modifier = Modifier.weight(1f)) {
+                        Text(if (s.daysBack == 0) "Buscar hoje" else "Buscar ${s.daysBack + 1} dias")
+                    }
+                    OutlinedButton(onClick = { parserTest = true }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Outlined.Science, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Testar leitor")
+                    }
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ Busca automática
+        item {
+            Section("Busca automática") {
+                SwitchRow(
+                    "Buscar batida automaticamente",
+                    "Ao chegar o horário de uma batida, procura o comprovante até encontrá-lo",
+                    s.autoSearchEnabled,
+                ) { v -> up { it.copy(autoSearchEnabled = v) } }
+                if (s.autoSearchEnabled) {
+                    Divider()
+                    ChipChoice("Frequência", listOf(5, 10, 15, 20, 30), s.autoSearchIntervalMin, { "$it min" }) { v ->
+                        up { it.copy(autoSearchIntervalMin = v) }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    ChipChoice("Procurar por até", listOf(30, 60, 90, 120, 180), s.autoSearchWindowMin, { if (it < 60) "$it min" else "${it / 60}h${if (it % 60 > 0) "%02d".format(it % 60) else ""}" }) { v ->
+                        up { it.copy(autoSearchWindowMin = v) }
+                    }
+                    Hint("O Android pode atrasar alguns minutos as buscas em modo de economia de bateria.")
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ Lembretes
+        item {
+            Section("Alarmes e alertas") {
+                SwitchRow("Lembrete antes de cada batida", "Toca um alarme para você não esquecer", s.alarmsEnabled) { v ->
+                    up { it.copy(alarmsEnabled = v) }
+                }
+                if (s.alarmsEnabled) {
+                    Spacer(Modifier.height(6.dp))
+                    ChipChoice("Antecedência", listOf(0, 2, 5, 10, 15), s.alarmMinutesBefore, { if (it == 0) "Na hora" else "$it min" }) { v ->
+                        up { it.copy(alarmMinutesBefore = v) }
+                    }
+                }
+                Divider()
+                SwitchRow("Alerta de batida atrasada", "Avisa se passar da tolerância sem comprovante", s.lateAlertEnabled) { v ->
+                    up { it.copy(lateAlertEnabled = v) }
+                }
+                SwitchRow("Avisar quando a batida for encontrada", null, s.notifyOnDetected) { v -> up { it.copy(notifyOnDetected = v) } }
+                SwitchRow("Alerta de hora extra", "Avisa ao chegar a 2h além da jornada", s.overtimeAlertEnabled) { v ->
+                    up { it.copy(overtimeAlertEnabled = v) }
+                }
+                SwitchRow("Interjornada e intervalo (CLT)", "Mostra aviso se o descanso entre jornadas for < 11h ou o almoço < 1h", s.restAlertEnabled) { v ->
+                    up { it.copy(restAlertEnabled = v) }
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ Permissões
+        item { PermissionsSection(actions.requestNotifications) }
+
+        // ------------------------------------------------------------------ Aparência
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Section("Aparência") {
+                Text("Tema de cores", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Palettes.all.forEach { p ->
+                        if (p.dynamic && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@forEach
+                        val sel = s.themeId == p.id
+                        Column(
+                            Modifier.width(118.dp).clip(MaterialTheme.shapes.medium)
+                                .border(
+                                    if (sel) BorderStroke(2.5.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    MaterialTheme.shapes.medium,
+                                )
+                                .clickable { up { it.copy(themeId = p.id) } }
+                                .padding(8.dp),
+                        ) {
+                            Box(
+                                Modifier.fillMaxWidth().height(70.dp).clip(RoundedCornerShape(12.dp))
+                                    .background(Brush.linearGradient(p.gradient)),
+                                contentAlignment = Alignment.BottomStart,
+                            ) {
+                                Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    listOf(p.primary, p.secondary, p.tertiary).forEach { c ->
+                                        Box(Modifier.size(12.dp).clip(CircleShape).background(c).border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape))
+                                    }
+                                }
+                                if (sel) Icon(
+                                    Icons.Outlined.CheckCircle, null, tint = Color.White,
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(20.dp),
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(p.name, style = MaterialTheme.typography.labelLarge)
+                            Text(p.tagline, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, minLines = 2)
+                        }
+                    }
+                }
+                Divider()
+                Text("Layout da tela inicial", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(10.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LayoutStyle.entries.forEach { l ->
+                        LayoutOption(l, s.layoutStyle == l) { up { it.copy(layoutStyle = l) } }
+                    }
+                }
+                Divider()
+                Text("Modo", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(8.dp))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    ThemeMode.entries.forEachIndexed { i, m ->
+                        SegmentedButton(
+                            selected = s.themeMode == m,
+                            onClick = { up { it.copy(themeMode = m) } },
+                            shape = SegmentedButtonDefaults.itemShape(i, ThemeMode.entries.size),
+                        ) { Text(m.label) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------- blocos reutilizáveis
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column {
+        SectionTitle(title)
+        SurfaceCard(Modifier.fillMaxWidth()) { content() }
+    }
+}
+
+@Composable
+private fun Divider() = HorizontalDivider(Modifier.padding(vertical = 14.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+@Composable
+private fun Hint(text: String, warn: Boolean = false) {
+    Text(
+        text, style = MaterialTheme.typography.bodySmall,
+        color = if (warn) LocalExtra.current.warning else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+}
+
+@Composable
+private fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        FilledTonalIconButton(onClick = onMinus, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Remove, "Diminuir") }
+        Text(value, style = MaterialTheme.typography.titleMedium.merge(Tabular), modifier = Modifier.widthIn(min = 72.dp).padding(horizontal = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        FilledTonalIconButton(onClick = onPlus, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Add, "Aumentar") }
+    }
+}
+
+@Composable
+private fun TimeRow(label: String, time: LocalTime, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(
+            time.hhmm(),
+            style = MaterialTheme.typography.titleLarge.merge(Tabular),
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 14.dp, vertical = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Switch(checked, onChange)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChipChoice(label: String, options: List<Int>, selected: Int, fmt: (Int) -> String, onSelect: (Int) -> Unit) {
+    Text(label, style = MaterialTheme.typography.bodyLarge)
+    Spacer(Modifier.height(6.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(fmt(o)) }) }
+    }
+}
+
+@Composable
+private fun LocalTextField(label: String, value: String, keyboard: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit) {
+    var local by remember { mutableStateOf(value) }
+    OutlinedTextField(
+        value = local,
+        onValueChange = { local = it; onChange(it) },
+        label = { Text(label) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+    )
+}
+
+@Composable
+private fun PasswordField(initial: String, onChange: (String) -> Unit) {
+    var v by remember { mutableStateOf(initial) }
+    var show by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value = v,
+        onValueChange = { v = it.replace(" ", ""); onChange(v) },
+        label = { Text("Senha de app") },
+        singleLine = true,
+        visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = {
+            IconButton(onClick = { show = !show }) {
+                Icon(if (show) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, "Mostrar senha")
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+    )
+}
+
+@Composable
+private fun LayoutOption(l: LayoutStyle, selected: Boolean, onClick: () -> Unit) {
+    val g = LocalExtra.current.gradient
+    val c = MaterialTheme.colorScheme
+    Column(
+        Modifier.width(150.dp).clip(MaterialTheme.shapes.medium)
+            .border(if (selected) BorderStroke(2.5.dp, c.primary) else BorderStroke(1.dp, c.outlineVariant), MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick).padding(10.dp),
+    ) {
+        // Miniatura do layout
+        Column(
+            Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(10.dp)).background(c.surfaceVariant).padding(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            when (l) {
+                LayoutStyle.HERO -> {
+                    Box(Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(6.dp)).background(Brush.linearGradient(g)))
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        repeat(2) { Box(Modifier.weight(1f).height(18.dp).clip(RoundedCornerShape(4.dp)).background(c.surfaceContainerHighest)) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        repeat(2) { Box(Modifier.weight(1f).height(18.dp).clip(RoundedCornerShape(4.dp)).background(c.surfaceContainerHighest)) }
+                    }
+                }
+                LayoutStyle.TIMELINE -> {
+                    Box(Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(4.dp)).background(c.surfaceContainerHighest))
+                    repeat(4) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(9.dp).clip(CircleShape).background(g.first()))
+                            Spacer(Modifier.width(4.dp))
+                            Box(Modifier.weight(1f).height(9.dp).clip(RoundedCornerShape(3.dp)).background(c.surfaceContainerHighest))
+                        }
+                    }
+                }
+                LayoutStyle.COMPACT -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        repeat(3) { Box(Modifier.weight(1f).height(16.dp).clip(RoundedCornerShape(3.dp)).background(c.surfaceContainerHighest)) }
+                    }
+                    Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Brush.horizontalGradient(g)))
+                    repeat(4) { Box(Modifier.fillMaxWidth().height(9.dp).clip(RoundedCornerShape(2.dp)).background(c.surfaceContainerHighest)) }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(l.label, style = MaterialTheme.typography.labelLarge)
+        Text(l.description, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, minLines = 2, maxLines = 2)
+    }
+}
+
+// ---------------------------------------------------------------------- permissões
+
+@Composable
+private fun PermissionsSection(requestNotifications: () -> Unit) {
+    val ctx = LocalContext.current
+    var tick by remember { mutableIntStateOf(0) }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) tick++ }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    @Suppress("UNUSED_EXPRESSION") tick
+    val notif = Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    val exact = runCatching { PontoApp.instance.scheduler.canScheduleExact() }.getOrDefault(true)
+    val battery = runCatching {
+        ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
+    }.getOrDefault(true)
+
+    Section("Permissões") {
+        PermRow("Notificações", "Para os lembretes aparecerem", notif) { requestNotifications() }
+        PermRow("Alarmes exatos", "Lembretes no minuto certo", exact) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ctx.startActivity(Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}")))
+            }
+        }
+        PermRow("Sem restrição de bateria", "Evita atrasos na busca automática", battery) {
+            ctx.startActivity(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+    }
+}
+
+@Composable
+private fun PermRow(title: String, subtitle: String, ok: Boolean, onFix: () -> Unit) {
+    val e = LocalExtra.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(if (ok) e.success else e.warning))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (ok) Text("OK", color = e.success, fontWeight = FontWeight.Bold)
+        else TextButton(onClick = onFix) { Text("Permitir") }
+    }
+}
+
+// ---------------------------------------------------------------------- testador do parser
+
+@Composable
+private fun ParserTestDialog(s: Settings, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val result = remember(text) {
+        if (text.isBlank()) null
+        else PunchEmailParser.parse("", listOf(text), LocalDateTime.now(), allowReceivedFallback = false)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Testar leitor de comprovante") },
+        text = {
+            Column {
+                Text(
+                    "Cole aqui o texto de um e-mail de comprovante para ver o que o app entende.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().height(160.dp), placeholder = { Text("Comprovante de registro de ponto…") })
+                Spacer(Modifier.height(10.dp))
+                when {
+                    text.isBlank() -> {}
+                    result == null -> Text("Nenhuma data/hora reconhecida.", color = LocalExtra.current.danger)
+                    else -> Text(
+                        "✓ Batida: ${result.dateTime.toLocalDate().format(BR_DATE)} às ${result.dateTime.hhmm()}" +
+                            (result.nsr?.let { "\nNSR: $it" } ?: ""),
+                        color = LocalExtra.current.success, fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (s.subjectFilter.isNotBlank()) {
+                    Text("Filtro de assunto ativo: \"${s.subjectFilter}\"", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
+    )
+}
+
+private fun fmtHours(h: Double) = if (h % 1.0 == 0.0) h.toInt().toString() else "%.1f".format(h).replace('.', ',')

@@ -1,0 +1,94 @@
+package app.pontocerto.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import app.pontocerto.data.LayoutStyle
+import app.pontocerto.data.Punch
+import app.pontocerto.data.PunchSource
+import app.pontocerto.data.Settings
+import app.pontocerto.data.ThemeMode
+import app.pontocerto.domain.WorkDayCalculator
+import app.pontocerto.domain.toEpochMillis
+import app.pontocerto.ui.HistoryState
+import app.pontocerto.ui.TodayState
+import app.pontocerto.ui.history.HistoryScreen
+import app.pontocerto.ui.home.HomeActions
+import app.pontocerto.ui.home.HomeScreen
+import app.pontocerto.ui.settings.SettingsActions
+import app.pontocerto.ui.settings.SettingsScreen
+import app.pontocerto.ui.theme.PontoTheme
+import org.junit.Rule
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+/** Capturas de tela geradas com `./gradlew recordPaparazziDebug`. */
+class ScreensTest {
+    @get:Rule
+    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_6, maxPercentDifference = 0.1)
+
+    private val date = LocalDate.of(2026, 12, 18)
+    private val now = date.atTime(15, 42)
+    private fun p(h: Int, m: Int) = Punch(id = (h * 60 + m).toLong(), timestamp = date.atTime(h, m).toEpochMillis(), source = PunchSource.EMAIL)
+    private val settings = Settings(email = "voce@empresa.com", lastSyncAt = date.atTime(15, 30).toEpochMillis())
+    private val punches = listOf(p(7, 58), p(12, 3), p(13, 1))
+
+    private fun today(s: Settings): TodayState {
+        val exp = WorkDayCalculator.expectedTimes(s, date) +
+            (app.pontocerto.domain.Slot.SAIDA to WorkDayCalculator.compute(s, date, punches, now).predictedExit!!)
+        return TodayState(
+        day = WorkDayCalculator.compute(s, date, punches, now, exp),
+        expected = exp,
+        restMinutes = 13 * 60,
+    )
+    }
+
+    private val noop = HomeActions({}, {}, {}, {})
+
+    @Composable
+    private fun Themed(s: Settings, content: @Composable () -> Unit) = PontoTheme(s.themeId, s.themeMode) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() }
+    }
+
+    private fun home(s: Settings) = paparazzi.snapshot {
+        Themed(s) { HomeScreen(s, today(s), now, false, false, emptyList(), noop) }
+    }
+
+    @Test fun home_neon_hero() = home(settings.copy(themeId = "neon", themeMode = ThemeMode.DARK))
+    @Test fun home_aurora_timeline() = home(settings.copy(themeId = "aurora", themeMode = ThemeMode.DARK, layoutStyle = LayoutStyle.TIMELINE))
+    @Test fun home_solar_light_compact() = home(settings.copy(themeId = "solar", themeMode = ThemeMode.LIGHT, layoutStyle = LayoutStyle.COMPACT))
+    @Test fun home_oceano_light_hero() = home(settings.copy(themeId = "oceano", themeMode = ThemeMode.LIGHT))
+
+    @Test fun history_floresta() {
+        val s = settings.copy(themeId = "floresta", themeMode = ThemeMode.DARK)
+        val days = (0 until 10).map { i ->
+            val d = date.minusDays(i.toLong())
+            val off = (i * 7) % 25 - 8
+            val ps = if (d.dayOfWeek.value >= 6) emptyList() else listOf(
+                d.atTime(8, 0).plusMinutes(off.toLong()), d.atTime(12, 0), d.atTime(13, 0), d.atTime(17, 48).plusMinutes((i * 11 % 40).toLong()),
+            ).mapIndexed { k, t -> Punch(id = i * 10L + k, timestamp = t.toEpochMillis(), source = PunchSource.EMAIL) }
+            WorkDayCalculator.compute(s, d, ps, LocalDateTime.of(date, java.time.LocalTime.of(23, 0)))
+        }.filter { it.isWorkDay || it.punches.isNotEmpty() }
+        val st = HistoryState(days, days.sumOf { it.balanceMinutes }, days.sumOf { it.workedMinutes }, days.sumOf { it.targetMinutes })
+        paparazzi.snapshot { Themed(s) { HistoryScreen(st, 30, false, {}, {}, {}, {}) } }
+    }
+
+    @Test fun settings_grafite() {
+        val s = settings.copy(themeId = "grafite", themeMode = ThemeMode.DARK)
+        paparazzi.snapshot {
+            Themed(s) { SettingsScreen(s, false, SettingsActions({}, { "" }, {}, {}, {}, {})) }
+        }
+    }
+
+    @Test fun home_tablet() {
+        paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_C)
+        val s = settings.copy(themeId = "neon", themeMode = ThemeMode.DARK)
+        paparazzi.snapshot { Themed(s) { HomeScreen(s, today(s), now, false, true, emptyList(), noop) } }
+    }
+}
