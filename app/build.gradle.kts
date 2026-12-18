@@ -25,8 +25,7 @@ android {
 
     // Chave definitiva: keystore.properties (local, fora do git) ou variáveis de ambiente (CI).
     val keyProps = Properties().apply {
-        val f = listOf(rootProject.file("keystore.properties"), file("/home/user/PontoCerto-chave/keystore.properties")).firstOrNull { it.exists() }
-        f?.inputStream()?.use { load(it) }
+        rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
     }
     fun key(name: String, env: String): String? = keyProps.getProperty(name) ?: System.getenv(env)
     val storePath = key("storeFile", "KEYSTORE_FILE")
