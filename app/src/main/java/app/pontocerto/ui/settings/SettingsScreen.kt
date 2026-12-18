@@ -379,6 +379,22 @@ fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
                 }
             }
         }
+        item {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            Section("Sobre") {
+                Text("Ponto Certo ${app.pontocerto.BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall)
+                Hint("O app avisa na tela inicial quando houver uma versão nova. Atualizar por cima mantém suas batidas e ajustes.")
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.OutlinedButton(onClick = {
+                    runCatching {
+                        ctx.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(app.pontocerto.update.UpdateChecker.RELEASES_PAGE))
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }) { Text("Ver versões publicadas") }
+            }
+        }
     }
 }
 

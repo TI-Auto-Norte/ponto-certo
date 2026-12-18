@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -14,8 +16,27 @@ android {
         applicationId = "app.pontocerto"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        // Versão vem da tag publicada (v1.2.3) no GitHub Actions; localmente, 1.0.0.
+        val ver = (System.getenv("VERSION_NAME") ?: "1.0.0").removePrefix("v")
+        val (maj, min, pat) = (ver.split(".").mapNotNull { it.toIntOrNull() } + listOf(0, 0, 0)).take(3)
+        versionName = ver
+        versionCode = maj * 10000 + min * 100 + pat
+    }
+
+    // Chave definitiva: keystore.properties (local, fora do git) ou variáveis de ambiente (CI).
+    val keyProps = Properties().apply {
+        val f = listOf(rootProject.file("keystore.properties"), file("/home/user/PontoCerto-chave/keystore.properties")).firstOrNull { it.exists() }
+        f?.inputStream()?.use { load(it) }
+    }
+    fun key(name: String, env: String): String? = keyProps.getProperty(name) ?: System.getenv(env)
+    val storePath = key("storeFile", "KEYSTORE_FILE")
+    signingConfigs {
+        if (storePath != null) create("release") {
+            storeFile = file(storePath)
+            storePassword = key("storePassword", "KEYSTORE_PASSWORD")
+            keyAlias = key("keyAlias", "KEY_ALIAS")
+            keyPassword = key("keyPassword", "KEY_PASSWORD")
+        }
     }
 
     buildTypes {
@@ -23,9 +44,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Para gerar um APK instalável sem keystore própria, usa a chave de debug.
-            // Troque por uma signingConfig de release antes de publicar.
-            signingConfig = signingConfigs.getByName("debug")
+            // Sem a chave definitiva disponível, assina com a de debug (só para testes locais).
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
@@ -33,7 +53,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     packaging {
         resources {
             excludes += setOf(
@@ -85,4 +105,5 @@ dependencies {
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

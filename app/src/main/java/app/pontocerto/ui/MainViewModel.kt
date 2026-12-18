@@ -1,5 +1,7 @@
 package app.pontocerto.ui
 
+import app.pontocerto.update.Release
+import app.pontocerto.update.UpdateChecker
 import android.app.Application
 import android.app.PendingIntent
 import androidx.lifecycle.AndroidViewModel
@@ -99,6 +101,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryState())
 
     val syncing = MutableStateFlow(false)
+
+    /** Versão nova publicada no GitHub, se houver (checada ao abrir o app). */
+    val update = MutableStateFlow<Release?>(null)
+
+    init {
+        viewModelScope.launch { update.value = UpdateChecker.check() }
+    }
 
     private val _events = Channel<UiEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()

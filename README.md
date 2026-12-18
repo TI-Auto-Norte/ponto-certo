@@ -124,3 +124,27 @@ O Android pode adiar alarmes e tarefas em segundo plano. Para lembretes pontuais
   ajustes extras de "inicialização automática".
 
 Todos esses atalhos estão em Ajustes → Permissões.
+
+## Distribuição e atualizações
+
+- O APK de cada versão fica em **GitHub Releases**: `https://github.com/italomaciel-ai/ponto-certo/releases/latest`.
+  Compartilhe esse link (WhatsApp, e-mail…) em vez do arquivo `.apk`.
+- O app consulta essa página ao abrir e mostra **"Nova versão disponível"** na tela inicial, com botão para baixar.
+  Instalar por cima mantém batidas e ajustes. (Funciona só com o repositório **público**.)
+- Para publicar uma versão: crie uma tag `vX.Y.Z` (ou uma Release com essa tag no site do GitHub, ou rode o
+  workflow *Publicar versão* em **Actions**). O workflow testa, gera o APK assinado e anexa na Release.
+
+### Chave de assinatura
+
+Todas as versões precisam ser assinadas com **a mesma chave**, senão o Android não instala por cima.
+A chave **não** fica no repositório. O workflow lê estes *secrets* (Settings → Secrets and variables → Actions):
+
+| Secret | Conteúdo |
+|---|---|
+| `KEYSTORE_BASE64` | o arquivo `.jks` em base64 |
+| `KEYSTORE_PASSWORD` | senha do keystore |
+| `KEY_ALIAS` | `pontocerto` |
+| `KEY_PASSWORD` | senha da chave |
+
+Para gerar localmente, crie `keystore.properties` na raiz (fora do git) com `storeFile`, `storePassword`,
+`keyAlias` e `keyPassword`. Sem ele, o build de release usa a chave de debug (só para testes).

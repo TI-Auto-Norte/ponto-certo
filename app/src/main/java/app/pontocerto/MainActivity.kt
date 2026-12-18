@@ -169,6 +169,7 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
     val syncing by vm.syncing.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
     val period by vm.historyDays.collectAsState()
+    val update by vm.update.collectAsStateWithLifecycle()
 
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination?.route ?: Dest.HOME.route
@@ -225,7 +226,7 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
                         composable(Dest.HOME.route) {
                             HomeScreen(
                                 settings = s, state = today, now = now, syncing = syncing, wide = wide,
-                                warnings = warnings(s, today, onSettings = { go(Dest.SETTINGS) }),
+                                warnings = updateWarning(ctx, update) + warnings(s, today, onSettings = { go(Dest.SETTINGS) }),
                                 actions = HomeActions(
                                     refresh = { vm.refresh() },
                                     addManual = vm::addManual,
@@ -264,6 +265,20 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
         }
     }
 }
+
+private fun updateWarning(ctx: android.content.Context, r: app.pontocerto.update.Release?): List<Warning> =
+    if (r == null) emptyList() else listOf(
+        Warning(
+            "Nova versão ${r.version} disponível",
+            "Você está na ${BuildConfig.VERSION_NAME}. Toque em Baixar e depois abra o arquivo para instalar por cima — suas batidas são mantidas.",
+            "Baixar",
+            {
+                runCatching {
+                    ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.apkUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            },
+        )
+    )
 
 private fun warnings(s: Settings, t: TodayState?, onSettings: () -> Unit): List<Warning> {
     val out = mutableListOf<Warning>()
