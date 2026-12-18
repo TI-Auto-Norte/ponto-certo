@@ -39,8 +39,9 @@ android {
             excludes += setOf(
                 "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*",
                 "META-INF/*.md", "META-INF/AL2.0", "META-INF/LGPL2.1",
-                "META-INF/javamail.*", "META-INF/mailcap*", "META-INF/mimetypes.default"
             )
+            // Necessários ao JavaMail para decodificar o corpo dos e-mails: não excluir.
+            pickFirsts += setOf("META-INF/mailcap", "META-INF/mailcap.default", "META-INF/mimetypes.default")
         }
     }
 }

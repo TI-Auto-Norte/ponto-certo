@@ -126,18 +126,6 @@ class ImapSource(
         return store
     }
 
-    private fun collect(part: Part, out: MutableList<String>) {
-        when {
-            part.isMimeType("text/plain") || part.isMimeType("text/html") -> (part.content as? String)?.let { out += it }
-            part.isMimeType("multipart/*") -> {
-                val mp = part.content as Multipart
-                for (i in 0 until mp.count) collect(mp.getBodyPart(i), out)
-            }
-            part.isMimeType("message/rfc822") -> (part.content as? Message)?.let { collect(it, out) }
-            part.isMimeType("application/pdf") || part.fileName?.endsWith(".pdf", true) == true -> {
-                val bytes = part.inputStream.use { it.readBytes() }
-                PdfText.extract(context, bytes)?.let { out += it }
-            }
-        }
-    }
+    private fun collect(part: Part, out: MutableList<String>) =
+        MimeText.collect(part, out) { bytes -> PdfText.extract(context, bytes) }
 }
