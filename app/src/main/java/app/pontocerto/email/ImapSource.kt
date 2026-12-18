@@ -12,7 +12,13 @@ import javax.mail.Multipart
 import javax.mail.Part
 import javax.mail.Session
 import javax.mail.internet.InternetAddress
+import com.sun.mail.imap.IMAPFolder
+import javax.mail.Store
+import javax.mail.search.AndTerm
 import javax.mail.search.ComparisonTerm
+import javax.mail.search.FromStringTerm
+import javax.mail.search.OrTerm
+import javax.mail.search.SearchTerm
 import javax.mail.search.ReceivedDateTerm
 
 /**
@@ -28,26 +34,20 @@ class ImapSource(
 
     override suspend fun fetch(since: Instant, filter: MailFilter): List<MailMessage> = withContext(Dispatchers.IO) {
         if (password.isBlank()) throw MailConfigException("Informe a senha de app nas configurações")
-        val props = Properties().apply {
-            put("mail.store.protocol", "imaps")
-            put("mail.imaps.host", host)
-            put("mail.imaps.port", "993")
-            put("mail.imaps.ssl.enable", "true")
-            put("mail.imaps.connectiontimeout", "20000")
-            put("mail.imaps.timeout", "30000")
-        }
-        val session = Session.getInstance(props)
-        val store = session.getStore("imaps")
+        val store = connect()
         try {
-            store.connect(host, email, password)
-        } catch (e: javax.mail.AuthenticationFailedException) {
-            throw MailConfigException("Falha de login IMAP: verifique e-mail e senha de app")
-        }
-        try {
-            val inbox = store.getFolder("INBOX")
+            val inbox = resolveFolder(store, filter.folder)
             inbox.open(Folder.READ_ONLY)
             // IMAP filtra por dia; o filtro fino por horário é feito abaixo.
-            val msgs = inbox.search(ReceivedDateTerm(ComparisonTerm.GE, Date.from(since)))
+            // O remetente também é filtrado no servidor para não baixar a pasta inteira.
+            var term: SearchTerm = ReceivedDateTerm(ComparisonTerm.GE, Date.from(since))
+            val senders = filter.senderTerms
+            if (senders.isNotEmpty()) {
+                val from: SearchTerm = if (senders.size == 1) FromStringTerm(senders[0])
+                else OrTerm(senders.map { FromStringTerm(it) }.toTypedArray<SearchTerm>())
+                term = AndTerm(term, from)
+            }
+            val msgs = inbox.search(term)
             val result = msgs.mapNotNull { m ->
                 runCatching {
                     val from = (m.from?.firstOrNull() as? InternetAddress)?.let { "${it.personal ?: ""} <${it.address}>" }
@@ -66,6 +66,59 @@ class ImapSource(
         } finally {
             runCatching { store.close() }
         }
+    }
+
+    override suspend fun listFolders(): List<String> = withContext(Dispatchers.IO) {
+        withStore { store ->
+            store.defaultFolder.list("*")
+                .filter { (it.type and Folder.HOLDS_MESSAGES) != 0 }
+                .map { it.fullName }
+                .sortedWith(compareBy({ !it.equals("INBOX", true) }, { !it.startsWith("[Gmail]") }, { it.lowercase() }))
+        }
+    }
+
+    /**
+     * Pasta vazia = "Todos os e-mails" do Gmail, encontrada pelo atributo \All
+     * (funciona com o nome em qualquer idioma); se não existir, usa a Caixa de entrada.
+     */
+    private fun resolveFolder(store: Store, name: String): Folder {
+        val n = name.trim()
+        if (n.isEmpty()) {
+            val all = store.defaultFolder.list("*").firstOrNull { f ->
+                (f as? IMAPFolder)?.attributes?.any { it.equals("\\All", ignoreCase = true) } == true
+            }
+            return all ?: store.getFolder("INBOX")
+        }
+        val folder = store.getFolder(n)
+        if (!folder.exists()) {
+            val available = store.defaultFolder.list("*").take(15).joinToString { it.fullName }
+            throw MailConfigException("Pasta \"$n\" não encontrada. Disponíveis: $available")
+        }
+        return folder
+    }
+
+    private fun <T> withStore(block: (Store) -> T): T {
+        if (password.isBlank()) throw MailConfigException("Informe a senha de app nas configurações")
+        val store = connect()
+        try { return block(store) } finally { runCatching { store.close() } }
+    }
+
+    private fun connect(): Store {
+        val props = Properties().apply {
+            put("mail.store.protocol", "imaps")
+            put("mail.imaps.host", host)
+            put("mail.imaps.port", "993")
+            put("mail.imaps.ssl.enable", "true")
+            put("mail.imaps.connectiontimeout", "20000")
+            put("mail.imaps.timeout", "30000")
+        }
+        val store = Session.getInstance(props).getStore("imaps")
+        try {
+            store.connect(host, email, password)
+        } catch (e: javax.mail.AuthenticationFailedException) {
+            throw MailConfigException("Falha de login IMAP: verifique e-mail e senha de app")
+        }
+        return store
     }
 
     private fun collect(part: Part, out: MutableList<String>) {

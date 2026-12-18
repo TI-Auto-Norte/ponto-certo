@@ -82,7 +82,7 @@ class ScreensTest {
     @Test fun settings_grafite() {
         val s = settings.copy(themeId = "grafite", themeMode = ThemeMode.DARK)
         paparazzi.snapshot {
-            Themed(s) { SettingsScreen(s, false, SettingsActions({}, { "" }, {}, {}, {}, {})) }
+            Themed(s) { SettingsScreen(s, false, SettingsActions({}, { "" }, {}, {}, {}, {}, { listOf("INBOX") })) }
         }
     }
 

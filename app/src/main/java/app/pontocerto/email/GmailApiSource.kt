@@ -41,6 +41,19 @@ class GmailApiSource(
             return b.build()
         }
 
+        /**
+         * Converte a pasta escolhida em termo de busca do Gmail. Vazio = sem restrição
+         * (todos os e-mails, exceto spam e lixeira).
+         */
+        fun gmailLabelQuery(folder: String): String? {
+            val f = folder.trim()
+            if (f.isEmpty()) return null
+            return when (f.uppercase()) {
+                "INBOX", "CAIXA DE ENTRADA" -> "in:inbox"
+                else -> "label:" + f.lowercase().replace(Regex("[\\s/&()]+"), "-")
+            }
+        }
+
         suspend fun authorize(context: Context, email: String?): AuthorizationResult =
             Identity.getAuthorizationClient(context).authorize(request(email)).await()
     }
@@ -60,6 +73,7 @@ class GmailApiSource(
                 append("after:").append(since.epochSecond)
                 val senders = filter.senderTerms
                 if (senders.isNotEmpty()) append(" from:(").append(senders.joinToString(" OR ")).append(")")
+                gmailLabelQuery(filter.folder)?.let { append(' ').append(it) }
             }
             val ids = mutableListOf<String>()
             var pageToken: String? = null
@@ -76,6 +90,18 @@ class GmailApiSource(
             } while (pageToken != null && ids.size < 500)
 
             ids.mapNotNull { id -> runCatching { message(id, token, filter) }.getOrNull() }
+        }
+    }
+
+    override suspend fun listFolders(): List<String> {
+        val token = token()
+        return withContext(Dispatchers.IO) {
+            val arr = get("$BASE/labels", token).optJSONArray("labels") ?: return@withContext emptyList()
+            val system = setOf("INBOX")
+            (0 until arr.length()).map { arr.getJSONObject(it) }
+                .filter { it.optString("type") == "user" || it.optString("id") in system }
+                .map { it.optString("name") }
+                .sortedWith(compareBy({ it != "INBOX" }, { it.lowercase() }))
         }
     }
 

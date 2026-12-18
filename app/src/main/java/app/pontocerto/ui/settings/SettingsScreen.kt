@@ -37,6 +37,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Visibility
@@ -106,6 +115,7 @@ data class SettingsActions(
     val connectGoogle: () -> Unit,
     val syncNow: (Int) -> Unit,
     val requestNotifications: () -> Unit,
+    val listFolders: suspend () -> List<String>?,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -204,6 +214,8 @@ fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
                     PasswordField(actions.imapPassword(), actions.setImapPassword)
                     Hint("No Gmail: ative a verificação em 2 etapas e gere uma senha de app em myaccount.google.com/apppasswords. A senha fica criptografada no aparelho.")
                 }
+                Divider()
+                FolderPicker(s, actions.listFolders) { v -> up { it.copy(mailFolder = v) } }
                 Divider()
                 Text("Filtros do comprovante", style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(8.dp))
@@ -509,6 +521,97 @@ private fun LayoutOption(l: LayoutStyle, selected: Boolean, onClick: () -> Unit)
         Spacer(Modifier.height(6.dp))
         Text(l.label, style = MaterialTheme.typography.labelLarge)
         Text(l.description, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, minLines = 2, maxLines = 2)
+    }
+}
+
+// ---------------------------------------------------------------------- pasta de busca
+
+@Composable
+private fun FolderPicker(s: Settings, list: suspend () -> List<String>?, onChange: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var version by remember { mutableIntStateOf(0) }
+    var local by remember(version) { mutableStateOf(s.mailFolder) }
+    var loading by remember { mutableStateOf(false) }
+    var folders by remember { mutableStateOf<List<String>?>(null) }
+    val google = s.provider == MailProvider.GOOGLE
+
+    Text("Onde procurar", style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(
+        value = local,
+        onValueChange = { local = it; onChange(it) },
+        label = { Text((if (google) "Marcador" else "Pasta") + " · vazio = todos os e-mails") },
+        placeholder = { Text("Todos os e-mails") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        trailingIcon = {
+            if (local.isNotEmpty()) IconButton(onClick = { local = ""; onChange(""); version++ }) {
+                Icon(Icons.Outlined.Close, "Limpar (todos os e-mails)")
+            }
+        },
+    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (local.isBlank()) "Vazio = todos os e-mails (inclui arquivados e marcadores; ignora spam e lixeira)."
+            else "Procurando somente em \"$local\".",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).padding(top = 6.dp),
+        )
+        TextButton(
+            enabled = !loading && s.isMailConfigured,
+            onClick = {
+                scope.launch {
+                    loading = true
+                    folders = list()
+                    loading = false
+                }
+            },
+        ) {
+            if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            else Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Escolher")
+        }
+    }
+
+    folders?.let { list ->
+        AlertDialog(
+            onDismissRequest = { folders = null },
+            title = { Text(if (google) "Escolher marcador" else "Escolher pasta") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    item {
+                        FolderOption("Todos os e-mails", "Recomendado", local.isBlank()) {
+                            local = ""; onChange(""); version++; folders = null
+                        }
+                    }
+                    items(list) { f ->
+                        FolderOption(folderLabel(f), f.takeIf { folderLabel(it) != it }, local == f) {
+                            local = f; onChange(f); version++; folders = null
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { folders = null }) { Text("Fechar") } },
+        )
+    }
+}
+
+private fun folderLabel(f: String) = if (f.equals("INBOX", true)) "Caixa de entrada" else f
+
+@Composable
+private fun FolderOption(title: String, subtitle: String?, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Column(Modifier.padding(start = 6.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
     }
 }
 

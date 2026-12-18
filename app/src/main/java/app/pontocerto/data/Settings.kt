@@ -33,6 +33,8 @@ data class Settings(
     val provider: MailProvider = MailProvider.GOOGLE,
     val email: String = "",
     val imapHost: String = "imap.gmail.com",
+    /** Pasta (IMAP) ou marcador (Gmail) onde procurar. Vazio = todos os e-mails. */
+    val mailFolder: String = "",
     val senderFilter: String = "carol",
     val subjectFilter: String = "comprovante, clock-in",
     val daysBack: Int = 0,

@@ -51,6 +51,13 @@ class PunchRepository(
         MailProvider.IMAP -> ImapSource(context, s.imapHost, s.email, settingsStore.imapPassword())
     }
 
+    /** Lista pastas/marcadores da conta configurada. */
+    suspend fun listFolders(): Result<List<String>> = runCatching {
+        val s = settingsStore.current()
+        if (!s.isMailConfigured) throw IllegalStateException("Configure a conta de e-mail primeiro")
+        source(s).listFolders()
+    }
+
     /**
      * Busca os comprovantes no e-mail e lança as batidas novas.
      * @param daysBack 0 = somente hoje; N = hoje e os N dias anteriores.
@@ -63,7 +70,7 @@ class PunchRepository(
         val back = (daysBack ?: s.daysBack).coerceIn(0, 60)
         val since = LocalDate.now().minusDays(back.toLong()).atStartOfDay(zone).toInstant()
         val result = try {
-            val messages = source(s).fetch(since, MailFilter(s.senderFilter, s.subjectFilter))
+            val messages = source(s).fetch(since, MailFilter(s.senderFilter, s.subjectFilter, s.mailFolder))
             val added = mutableListOf<Punch>()
             for (m in messages) {
                 val received = LocalDateTime.ofInstant(m.received, zone)

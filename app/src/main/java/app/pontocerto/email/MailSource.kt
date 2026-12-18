@@ -21,9 +21,15 @@ class MailConfigException(message: String) : Exception(message)
 interface MailSource {
     /** Busca e-mails recebidos a partir de [since] que passam pelos filtros. */
     suspend fun fetch(since: Instant, filter: MailFilter): List<MailMessage>
+
+    /** Pastas (IMAP) ou marcadores (Gmail) disponíveis na conta. */
+    suspend fun listFolders(): List<String>
 }
 
-data class MailFilter(val sender: String, val subject: String) {
+/**
+ * @param folder pasta/marcador onde procurar; vazio = todos os e-mails.
+ */
+data class MailFilter(val sender: String, val subject: String, val folder: String = "") {
     private fun terms(s: String) = s.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() }
     val senderTerms get() = terms(sender)
     val subjectTerms get() = terms(subject)

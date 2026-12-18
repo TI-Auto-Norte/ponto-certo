@@ -241,6 +241,7 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
                                     connectGoogle = connectGoogle,
                                     syncNow = { vm.refresh(it) },
                                     requestNotifications = requestNotifications,
+                                    listFolders = { vm.listFolders() },
                                 ),
                             )
                         }

@@ -34,6 +34,7 @@ class SettingsStore(private val context: Context) {
         val provider = stringPreferencesKey("provider")
         val email = stringPreferencesKey("email")
         val imapHost = stringPreferencesKey("imapHost")
+        val mailFolder = stringPreferencesKey("mailFolder")
         val sender = stringPreferencesKey("sender")
         val subject = stringPreferencesKey("subject")
         val daysBack = intPreferencesKey("daysBack")
@@ -105,6 +106,7 @@ class SettingsStore(private val context: Context) {
             provider = this[K.provider]?.let { runCatching { MailProvider.valueOf(it) }.getOrNull() } ?: d.provider,
             email = this[K.email] ?: d.email,
             imapHost = this[K.imapHost] ?: d.imapHost,
+            mailFolder = this[K.mailFolder] ?: d.mailFolder,
             senderFilter = this[K.sender] ?: d.senderFilter,
             subjectFilter = this[K.subject] ?: d.subjectFilter,
             daysBack = this[K.daysBack] ?: d.daysBack,
@@ -137,6 +139,7 @@ class SettingsStore(private val context: Context) {
         this[K.provider] = s.provider.name
         this[K.email] = s.email.trim()
         this[K.imapHost] = s.imapHost.trim()
+        this[K.mailFolder] = s.mailFolder.trim()
         this[K.sender] = s.senderFilter
         this[K.subject] = s.subjectFilter
         this[K.daysBack] = s.daysBack

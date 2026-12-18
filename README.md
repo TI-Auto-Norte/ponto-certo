@@ -48,6 +48,15 @@ Ajuste os filtros em **Ajustes → Conta de e-mail**:
 No formato Clock-In (`NSR: 100003 … DATA: 17/12/2026 HORA: 19:58`), cada bloco do e-mail vira uma batida.
 O NSR evita duplicidade, mesmo que o comprovante chegue mais de uma vez.
 
+## Onde o app procura
+Em **Ajustes → Conta de e-mail → Onde procurar**:
+- **Vazio (padrão): todos os e-mails**, incluindo arquivados e com marcadores. Spam e lixeira ficam de fora.
+  - IMAP: usa a pasta "Todos os e-mails" do Gmail, encontrada pelo atributo `\All`
+    (funciona em qualquer idioma). Se ela não existir, usa a Caixa de entrada.
+  - Google (OAuth): busca sem restrição de marcador.
+- **Pasta ou marcador específico**: digite o nome ou toque em **Escolher** para listar as pastas
+  da conta. Com IMAP, o remetente também é filtrado no servidor, para não baixar a pasta inteira.
+
 ## Conectar o Gmail
 
 ### Opção A: IMAP com senha de app (mais simples)

@@ -140,6 +140,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         app.settingsStore.update(transform)
     }
 
+    /** Lista as pastas da conta; em caso de erro, mostra a mensagem e devolve null. */
+    suspend fun listFolders(): List<String>? {
+        val r = repo.listFolders()
+        r.exceptionOrNull()?.let { e ->
+            if (e is app.pontocerto.email.ConsentRequiredException) _events.send(UiEvent.Consent(e.intent))
+            else _events.send(UiEvent.Message("Não foi possível listar as pastas: ${e.message}"))
+        }
+        return r.getOrNull()
+    }
+
     fun imapPassword(): String = app.settingsStore.imapPassword()
     fun setImapPassword(v: String) = app.settingsStore.setImapPassword(v)
 
