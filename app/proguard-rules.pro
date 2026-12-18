@@ -16,3 +16,8 @@
 -dontwarn okhttp3.internal.platform.**
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
+# Widgets (Glance): o R8 não pode fundir/renomear as classes dos widgets, senão o Glance
+# confunde os dois e redesenha o widget médio com o layout do pequeno.
+-keep class * extends androidx.glance.appwidget.GlanceAppWidget { *; }
+-keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver { *; }
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { *; }
