@@ -127,9 +127,9 @@ Todos esses atalhos estão em Ajustes → Permissões.
 
 ## Distribuição e atualizações
 
-- **Guia de instalação e uso** (para enviar junto com o link do APK): https://italomaciel-ai.github.io/ponto-certo/ — fonte em `docs/index.html`, publicado pelo GitHub Pages.
+- **Guia de instalação e uso** (para enviar junto com o link do APK): https://ti-auto-norte.github.io/ponto-certo/ — fonte em `docs/index.html`, publicado pelo GitHub Pages.
 
-- O APK de cada versão fica em **GitHub Releases**: `https://github.com/italomaciel-ai/ponto-certo/releases/latest`.
+- O APK de cada versão fica em **GitHub Releases**: `https://github.com/ti-auto-norte/ponto-certo/releases/latest`.
   Compartilhe esse link (WhatsApp, e-mail…) em vez do arquivo `.apk`.
 - O app consulta essa página ao abrir e mostra **"Nova versão disponível"** na tela inicial, com botão para baixar.
   Instalar por cima mantém batidas e ajustes. (Funciona só com o repositório **público**.)

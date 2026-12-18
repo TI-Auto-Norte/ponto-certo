@@ -16,7 +16,7 @@ data class Release(val version: String, val apkUrl: String, val pageUrl: String,
  * num privado a API responde 404 e o aviso simplesmente não aparece.
  */
 object UpdateChecker {
-    const val REPO = "italomaciel-ai/ponto-certo"
+    const val REPO = "ti-auto-norte/ponto-certo"
     const val RELEASES_PAGE = "https://github.com/$REPO/releases/latest"
 
     private val http = OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build()

@@ -30,7 +30,7 @@ data class Settings(
     val toleranceMinutes: Int = 10,
 
     // E-mail
-    val provider: MailProvider = MailProvider.GOOGLE,
+    val provider: MailProvider = MailProvider.IMAP,
     val email: String = "",
     val imapHost: String = "imap.gmail.com",
     /** Pasta (IMAP) ou marcador (Gmail) onde procurar. Vazio = todos os e-mails. */
