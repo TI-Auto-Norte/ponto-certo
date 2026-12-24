@@ -43,7 +43,7 @@ class ReminderScheduler(private val context: Context) {
 
     /** Próxima batida pendente de hoje e seu horário esperado. */
     fun pendingSlot(s: Settings, date: LocalDate, punches: List<Punch>): Pair<Slot, LocalDateTime>? {
-        if (date.dayOfWeek !in s.workDays) return null
+        if (!s.isWorkDay(date)) return null
         val slot = Slot.entries.getOrNull(punches.size) ?: return null
         return slot to effectiveExpected(s, date, punches).getValue(slot)
     }
@@ -57,7 +57,7 @@ class ReminderScheduler(private val context: Context) {
         val punches = app.repository.day(today)
 
         var scheduledSomething = false
-        if (today.dayOfWeek in s.workDays) {
+        if (s.isWorkDay(today)) {
             val expected = effectiveExpected(s, today, punches)
             Slot.entries.drop(punches.size).forEach { slot ->
                 scheduledSomething = scheduleSlot(s, slot, expected.getValue(slot), now) || scheduledSomething
@@ -70,7 +70,7 @@ class ReminderScheduler(private val context: Context) {
         }
         if (!scheduledSomething) {
             // Agenda a entrada do próximo dia útil.
-            (1L..7L).map { today.plusDays(it) }.firstOrNull { it.dayOfWeek in s.workDays }?.let { d ->
+            (1L..90L).asSequence().map { today.plusDays(it) }.firstOrNull { s.isWorkDay(it) }?.let { d ->
                 scheduleSlot(s, Slot.ENTRADA, d.atTime(s.entryTime), now)
             }
         }
@@ -85,7 +85,7 @@ class ReminderScheduler(private val context: Context) {
         }
 
         // Momentos em que a carinha do widget muda + redesenho imediato.
-        if (today.dayOfWeek in s.workDays) {
+        if (s.isWorkDay(today)) {
             pendingSlot(s, today, punches)?.let { (slot, exp) ->
                 val tol = s.toleranceMinutes.toLong()
                 val dueAt = exp.minusMinutes(maxOf(s.alarmMinutesBefore.toLong(), tol))

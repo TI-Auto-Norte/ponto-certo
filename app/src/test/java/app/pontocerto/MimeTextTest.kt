@@ -64,3 +64,18 @@ $html
         assertEquals(listOf("100003"), r.map { it.nsr })
     }
 }
+
+/** E-mail real da Carol com dois comprovantes (dados pessoais trocados): "DATA: 23/12/2026&emsp;HORA: 18:15". */
+class CarolEmlTest {
+    @org.junit.Test fun leOsDoisComprovantesDoEmlReal() {
+        val stream = javaClass.classLoader!!.getResourceAsStream("carol-dois-comprovantes.eml")
+        val msg = javax.mail.internet.MimeMessage(javax.mail.Session.getInstance(java.util.Properties()), stream)
+        val texts = mutableListOf<String>()
+        app.pontocerto.email.MimeText.collect(msg, texts) { null }
+        val r = app.pontocerto.email.PunchEmailParser.parseAll(msg.subject, texts, null, false)
+        org.junit.Assert.assertEquals(listOf("100001", "100002"), r.map { it.nsr })
+        org.junit.Assert.assertEquals(java.time.LocalDateTime.of(2026, 12, 23, 17, 25), r[0].dateTime)
+        org.junit.Assert.assertEquals(java.time.LocalDateTime.of(2026, 12, 23, 18, 15), r[1].dateTime)
+        org.junit.Assert.assertEquals(2, app.pontocerto.email.PunchEmailParser.countBlocks(msg.subject, texts))
+    }
+}

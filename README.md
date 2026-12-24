@@ -53,7 +53,7 @@ Ajuste os filtros em **Ajustes → Conta de e-mail**:
 - *Assunto contém*: padrão `comprovante, clock-in` (assunto real: "Carol: Comprovante Clock-In")
 - *Remetente contém*: padrão `carol` (remetente real: naoresponda@carol.ai)
 
-No formato Clock-In (`NSR: 100003 … DATA: 17/12/2026 HORA: 19:58`), cada bloco do e-mail vira uma batida.
+No formato Clock-In (`NSR: 123456 … DATA: 17/12/2026 HORA: 19:58`), cada bloco do e-mail vira uma batida.
 O NSR evita duplicidade, mesmo que o comprovante chegue mais de uma vez.
 
 ## Onde o app procura

@@ -58,6 +58,9 @@ data class Settings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val layoutStyle: LayoutStyle = LayoutStyle.HERO,
 
+    /** Folgas, feriados e férias marcados pelo usuário: sem lembretes e sem horas negativas. */
+    val daysOff: Set<java.time.LocalDate> = emptySet(),
+
     // Estado
     val lastSyncAt: Long = 0L,
     val lastSyncError: String? = null,
@@ -76,4 +79,7 @@ data class Settings(
         }
 
     val isMailConfigured: Boolean get() = email.isNotBlank()
+
+    /** Dia de trabalho: está nos dias da semana configurados e não foi marcado como folga. */
+    fun isWorkDay(date: java.time.LocalDate): Boolean = date.dayOfWeek in workDays && date !in daysOff
 }

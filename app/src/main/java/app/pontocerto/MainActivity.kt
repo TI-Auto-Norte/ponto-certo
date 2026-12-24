@@ -232,6 +232,7 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
                                     addManual = vm::addManual,
                                     delete = vm::delete,
                                     openSettings = { go(Dest.SETTINGS) },
+                                    toggleDayOff = { vm.toggleDayOff(java.time.LocalDate.now()) },
                                 ),
                             )
                         }
@@ -242,6 +243,7 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
                                 onDelete = vm::delete,
                                 onAddManual = vm::addManual,
                                 onExport = { scope.launch { exportCsv(ctx, vm) } },
+                                onToggleDayOff = { vm.toggleDayOff(it) },
                             )
                         }
                         composable(Dest.SETTINGS.route) {

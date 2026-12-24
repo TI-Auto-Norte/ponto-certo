@@ -88,7 +88,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val byDay = punches.groupBy { it.timestamp.toLocalDateTime().toLocalDate() }
                 val days = (0 until n).map { d.minusDays(it.toLong()) }.map { date ->
                     WorkDayCalculator.compute(s, date, byDay[date].orEmpty())
-                }.filter { it.isWorkDay || it.punches.isNotEmpty() }
+                }.filter { it.isWorkDay || it.isDayOff || it.punches.isNotEmpty() }
                 // Hoje entra no saldo só depois de encerrado, para não "dever" horas no meio do dia.
                 val closed = days.filter { it.date != d || it.punches.size >= 4 }
                 HistoryState(
@@ -143,6 +143,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun restore(p: Punch) = viewModelScope.launch {
         repo.restore(p)
         app.scheduler.rescheduleAll()
+    }
+
+    /** Marca/desmarca um dia como folga (sem lembretes, sem saldo negativo). */
+    fun toggleDayOff(date: LocalDate) = update { s ->
+        s.copy(daysOff = if (date in s.daysOff) s.daysOff - date else s.daysOff + date)
     }
 
     fun update(transform: (Settings) -> Settings) = viewModelScope.launch {

@@ -37,7 +37,7 @@ object PunchEmailParser {
     private val positive = Regex("""(?i)marca[çc][ãa]o|registr|batida|ponto|hora|entrada|sa[íi]da""")
     private val negative = Regex("""(?i)emiss|emitid|gerad|envi|impress|validade""")
 
-    /** Formato do TOTVS RH Clock-In (Carol): "NSR: 100003 ... DATA: 17/12/2026 HORA: 19:58". */
+    /** Formato do TOTVS RH Clock-In (Carol): "NSR: 123456 ... DATA: 17/12/2026 HORA: 19:58". */
     private val clockIn = Regex(
         """(?i)DATA\s*:?\s*(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{4})\D{0,40}?HORA\s*:?\s*(\d{1,2})\s*[:hH]\s*(\d{2})(?:\s*:\s*(\d{2}))?"""
     )
@@ -197,6 +197,8 @@ object PunchEmailParser {
         s = s.replace(Regex("[\\u200B-\\u200D\\u2060\\uFEFF\\u00AD]"), "")
             .replace(Regex("[\\u2000-\\u200A\\u202F\\u205F\\u3000]"), " ")
             .replace(Regex("(?i)&#x([0-9a-f]+);")) { m -> m.groupValues[1].toIntOrNull(16)?.toChar()?.toString() ?: "" }
+        // Espaços com nome (a Carol usa "&emsp;" entre a data e a hora).
+        s = s.replace(Regex("(?i)&(emsp|ensp|thinsp|nbsp|emsp13|emsp14|numsp|puncsp|hairsp|MediumSpace);"), " ")
         s = s.replace("&nbsp;", " ").replace("&amp;", "&").replace("&#58;", ":")
             .replace("&aacute;", "á").replace("&atilde;", "ã").replace("&ccedil;", "ç")
             .replace("&eacute;", "é").replace("&iacute;", "í").replace("&oacute;", "ó")

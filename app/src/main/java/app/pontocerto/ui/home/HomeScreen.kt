@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.BeachAccess
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
@@ -43,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +91,7 @@ data class HomeActions(
     val addManual: (LocalDateTime) -> Unit,
     val delete: (Punch) -> Unit,
     val openSettings: () -> Unit,
+    val toggleDayOff: () -> Unit = {},
 )
 
 @Composable
@@ -122,6 +125,15 @@ fun HomeScreen(
     ) {
         full { Header(settings, now, syncing, actions.refresh) }
         warnings.forEach { w -> full { WarningCard(w) } }
+        if (state.day.isDayOff) full {
+            WarningCard(
+                Warning(
+                    "Hoje está marcado como folga",
+                    "Sem lembretes nem alertas hoje, e o dia não conta horas negativas. Batidas feitas mesmo assim contam como horas a mais.",
+                    "Desmarcar", actions.toggleDayOff,
+                )
+            )
+        }
 
         when (settings.layoutStyle) {
             LayoutStyle.HERO -> heroLayout(settings, state, now, askDelete, wide)
@@ -140,6 +152,15 @@ fun HomeScreen(
                     Icon(Icons.Outlined.Add, null)
                     Spacer(Modifier.width(6.dp))
                     Text("Manual")
+                }
+            }
+        }
+        if (!state.day.isDayOff && settings.workDays.contains(state.day.date.dayOfWeek)) full {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TextButton(onClick = actions.toggleDayOff) {
+                    Icon(Icons.Outlined.BeachAccess, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Marcar hoje como folga")
                 }
             }
         }
@@ -287,12 +308,12 @@ private fun HeroCard(settings: Settings, state: TodayState, now: LocalDateTime) 
                 }
                 Spacer(Modifier.width(20.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (day.isOpen || (day.punches.size in 1..3 && day.balanceMinutes < 0)) {
+                    if (day.isWorkDay && (day.isOpen || (day.punches.size in 1..3 && day.balanceMinutes < 0))) {
                         HeroStat("Faltam", formatMinutes((-day.balanceMinutes).coerceAtLeast(0)))
                     } else {
-                        HeroStat("Saldo do dia", formatMinutes(day.balanceMinutes, signed = true))
+                        HeroStat(if (day.isWorkDay) "Saldo do dia" else "Horas a mais", formatMinutes(day.balanceMinutes, signed = true))
                     }
-                    HeroStat("Saída prevista", day.predictedExit?.hhmm() ?: settings.exitTime.hhmm())
+                    if (day.isWorkDay) HeroStat("Saída prevista", day.predictedExit?.hhmm() ?: settings.exitTime.hhmm())
                     HeroStat("Almoço", day.lunchMinutesTaken?.let { "${it} min" } ?: "${settings.lunchMinutes} min")
                 }
             }
@@ -427,7 +448,7 @@ private fun LazyGridScope.timelineLayout(
                     Text("Trabalhado", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(formatMinutes(state.day.workedMinutes), style = MaterialTheme.typography.headlineLarge.merge(Tabular))
                     Text(
-                        (if (state.day.punches.size in 1..3 && state.day.balanceMinutes < 0) "Faltam ${formatMinutes(-state.day.balanceMinutes)}" else "Saldo ${formatMinutes(state.day.balanceMinutes, true)}") + " · saída ${state.day.predictedExit?.hhmm() ?: settings.exitTime.hhmm()}",
+                        (if (state.day.isWorkDay && state.day.punches.size in 1..3 && state.day.balanceMinutes < 0) "Faltam ${formatMinutes(-state.day.balanceMinutes)}" else "Saldo ${formatMinutes(state.day.balanceMinutes, true)}") + " · saída ${state.day.predictedExit?.hhmm() ?: settings.exitTime.hhmm()}",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -491,7 +512,7 @@ private fun LazyGridScope.compactLayout(
     full {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MiniStat("Trabalhado", formatMinutes(state.day.workedMinutes), Modifier.weight(1f))
-            val inProgress = state.day.punches.size in 1..3 && state.day.balanceMinutes < 0
+            val inProgress = state.day.isWorkDay && state.day.punches.size in 1..3 && state.day.balanceMinutes < 0
             MiniStat(
                 if (inProgress) "Faltam" else "Saldo",
                 if (inProgress) formatMinutes(-state.day.balanceMinutes) else formatMinutes(state.day.balanceMinutes, true),

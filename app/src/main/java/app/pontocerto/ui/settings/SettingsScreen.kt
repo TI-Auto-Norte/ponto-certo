@@ -47,6 +47,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.outlined.BeachAccess
 import androidx.compose.material.icons.outlined.DeleteOutline
 import app.pontocerto.domain.toLocalDateTime
 import androidx.compose.foundation.lazy.items
@@ -199,6 +200,9 @@ fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
                 )
             }
         }
+
+        // ------------------------------------------------------------------ Folgas
+        item { DaysOffSection(s, up) }
 
         // ------------------------------------------------------------------ E-mail
         item {
@@ -752,6 +756,75 @@ private fun DiagnoseDialog(run: suspend () -> List<String>, onDismiss: () -> Uni
             }
         },
     )
+}
+
+// ---------------------------------------------------------------------- folgas
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DaysOffSection(s: Settings, up: ((Settings) -> Settings) -> Unit) {
+    var picking by remember { mutableStateOf(false) }
+    if (picking) DaysOffPicker(onDismiss = { picking = false }) { days -> up { it.copy(daysOff = it.daysOff + days) } }
+    val today = java.time.LocalDate.now()
+    val upcoming = s.daysOff.filter { !it.isBefore(today) }.sorted()
+    val fmt = remember { java.time.format.DateTimeFormatter.ofPattern("EEE dd/MM", java.util.Locale("pt", "BR")) }
+    Section("Folgas e feriados") {
+        Text(
+            "Nos dias marcados o app não toca lembretes nem alertas, e o dia não conta horas negativas.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(10.dp))
+        if (upcoming.isEmpty()) {
+            Hint("Nenhuma folga marcada a partir de hoje.")
+        } else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                upcoming.forEach { d ->
+                    androidx.compose.material3.InputChip(
+                        selected = false,
+                        onClick = { up { it.copy(daysOff = it.daysOff - d) } },
+                        label = { Text(d.format(fmt).replaceFirstChar { c -> c.uppercase() }) },
+                        trailingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Close, "Remover", Modifier.size(16.dp)) },
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        androidx.compose.material3.OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
+            Icon(androidx.compose.material.icons.Icons.Outlined.BeachAccess, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Adicionar folga, feriado ou férias")
+        }
+        Hint("Toque numa data para marcar um dia, ou em duas para um período. Dias passados podem ser marcados no Histórico.")
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun DaysOffPicker(onDismiss: () -> Unit, onConfirm: (Set<java.time.LocalDate>) -> Unit) {
+    val state = androidx.compose.material3.rememberDateRangePickerState()
+    fun toDate(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+    androidx.compose.material3.DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                enabled = state.selectedStartDateMillis != null,
+                onClick = {
+                    val start = toDate(state.selectedStartDateMillis!!)
+                    val end = state.selectedEndDateMillis?.let(::toDate) ?: start
+                    val days = generateSequence(start) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }.take(366).toSet()
+                    onConfirm(days)
+                    onDismiss()
+                },
+            ) { Text("Marcar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    ) {
+        androidx.compose.material3.DateRangePicker(
+            state = state,
+            modifier = Modifier.heightIn(max = 520.dp),
+            title = { Text("Folga, feriado ou férias", Modifier.padding(start = 24.dp, top = 16.dp)) },
+        )
+    }
 }
 
 // ---------------------------------------------------------------------- batidas excluídas

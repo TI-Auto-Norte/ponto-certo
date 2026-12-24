@@ -41,7 +41,7 @@ class ScreensTest {
 
     private fun today(s: Settings): TodayState {
         val exp = WorkDayCalculator.expectedTimes(s, date) +
-            (app.pontocerto.domain.Slot.SAIDA to WorkDayCalculator.compute(s, date, punches, now).predictedExit!!)
+            (app.pontocerto.domain.Slot.SAIDA to (WorkDayCalculator.compute(s, date, punches, now).predictedExit ?: date.atTime(18, 0)))
         return TodayState(
         day = WorkDayCalculator.compute(s, date, punches, now, exp),
         expected = exp,
@@ -95,6 +95,11 @@ class ScreensTest {
         val st = HistoryState(days, days.sumOf { it.balanceMinutes }, days.sumOf { it.workedMinutes }, days.sumOf { it.targetMinutes })
         paparazzi.snapshot { Themed(s) { HistoryScreen(st, 30, false, {}, {}, {}, {}) } }
     }
+
+    @Test fun settings_folgas() = settingsShot(
+        settings.copy(themeId = "autonorte", themeMode = ThemeMode.LIGHT, daysOff = setOf(date.plusDays(7), date.plusDays(8), date.plusDays(14)))
+    )
+    @Test fun home_folga() = home(settings.copy(themeId = "autonorte", themeMode = ThemeMode.LIGHT, daysOff = setOf(date)))
 
     @Test fun settings_grafite() = settingsShot(settings.copy(themeId = "grafite", themeMode = ThemeMode.DARK))
     @Test fun settings_halden() = settingsShot(settings.copy(themeId = "halden", themeMode = ThemeMode.LIGHT))

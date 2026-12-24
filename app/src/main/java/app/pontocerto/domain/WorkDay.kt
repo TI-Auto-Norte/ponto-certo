@@ -55,6 +55,8 @@ data class WorkDay(
     val isOpen: Boolean,
     val predictedExit: LocalDateTime?,
     val lunchMinutesTaken: Long?,
+    /** Marcado pelo usuário como folga/feriado/férias. */
+    val isDayOff: Boolean = false,
 ) {
     val balanceMinutes: Long get() = workedMinutes - targetMinutes
     val progress: Float get() = if (targetMinutes <= 0) 0f else (workedMinutes.toFloat() / targetMinutes).coerceIn(0f, 1.5f)
@@ -86,7 +88,7 @@ object WorkDayCalculator {
         expectedOverride: Map<Slot, LocalDateTime>? = null,
     ): WorkDay {
         val sorted = punches.filter { !it.deleted }.sortedBy { it.timestamp }
-        val isWorkDay = date.dayOfWeek in settings.workDays
+        val isWorkDay = settings.isWorkDay(date)
         val expected = expectedTimes(settings, date) + expectedOverride.orEmpty()
         val tol = settings.toleranceMinutes.toLong()
 
@@ -102,6 +104,7 @@ object WorkDayCalculator {
                 }
             } else {
                 when {
+                    !isWorkDay -> SlotStatus.UPCOMING // folga: nada fica "atrasado"
                     now.isBefore(exp.minusMinutes(settings.alarmMinutesBefore.toLong().coerceAtLeast(tol))) -> SlotStatus.UPCOMING
                     now.isAfter(exp.plusMinutes(tol)) -> SlotStatus.MISSED
                     else -> SlotStatus.DUE
@@ -138,6 +141,7 @@ object WorkDayCalculator {
             isOpen = open,
             predictedExit = predicted,
             lunchMinutesTaken = lunch,
+            isDayOff = date in settings.daysOff,
         )
     }
 

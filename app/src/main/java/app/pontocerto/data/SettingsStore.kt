@@ -26,6 +26,7 @@ class SettingsStore(private val context: Context) {
     private object K {
         val weeklyHours = doublePreferencesKey("weeklyHours")
         val workDays = stringPreferencesKey("workDays")
+        val daysOff = stringPreferencesKey("daysOff")
         val entry = stringPreferencesKey("entry")
         val lunchStart = stringPreferencesKey("lunchStart")
         val lunchMinutes = intPreferencesKey("lunchMinutes")
@@ -112,6 +113,8 @@ class SettingsStore(private val context: Context) {
             workDays = this[K.workDays]?.let { s ->
                 s.split(',').filter { it.isNotBlank() }.map { DayOfWeek.valueOf(it) }.toSet()
             } ?: d.workDays,
+            daysOff = this[K.daysOff]?.split(',')?.mapNotNull { runCatching { java.time.LocalDate.parse(it.trim()) }.getOrNull() }?.toSet()
+                ?: d.daysOff,
             entryTime = this[K.entry]?.let(LocalTime::parse) ?: d.entryTime,
             lunchStart = this[K.lunchStart]?.let(LocalTime::parse) ?: d.lunchStart,
             lunchMinutes = this[K.lunchMinutes] ?: d.lunchMinutes,
@@ -145,6 +148,9 @@ class SettingsStore(private val context: Context) {
     private fun MutablePreferences.write(s: Settings) {
         this[K.weeklyHours] = s.weeklyHours
         this[K.workDays] = s.workDays.sortedBy { it.value }.joinToString(",") { it.name }
+        // Guarda folgas de até 1 ano atrás (o histórico usa as passadas para não contar saldo negativo).
+        val keepFrom = java.time.LocalDate.now().minusYears(1)
+        this[K.daysOff] = s.daysOff.filter { !it.isBefore(keepFrom) }.sorted().joinToString(",")
         this[K.entry] = s.entryTime.toString()
         this[K.lunchStart] = s.lunchStart.toString()
         this[K.lunchMinutes] = s.lunchMinutes

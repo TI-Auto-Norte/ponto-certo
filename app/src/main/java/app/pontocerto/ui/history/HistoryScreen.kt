@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.BeachAccess
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.IosShare
@@ -80,6 +81,7 @@ fun HistoryScreen(
     onDelete: (Punch) -> Unit,
     onAddManual: (LocalDateTime) -> Unit,
     onExport: () -> Unit,
+    onToggleDayOff: (LocalDate) -> Unit = {},
 ) {
     var toDelete by remember { mutableStateOf<Punch?>(null) }
     var manualFor by remember { mutableStateOf<LocalDate?>(null) }
@@ -110,7 +112,7 @@ fun HistoryScreen(
         item(span = { GridItemSpan(maxLineSpan) }) { BarChartCard(state.days.take(14).reversed()) }
         item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("Dias") }
         items(state.days, key = { it.date.toString() }) { day ->
-            DayCard(day, onDelete = { toDelete = it }, onAdd = { manualFor = day.date })
+            DayCard(day, onDelete = { toDelete = it }, onAdd = { manualFor = day.date }, onToggleDayOff = { onToggleDayOff(day.date) })
         }
     }
 }
@@ -185,7 +187,7 @@ private fun BarChartCard(days: List<WorkDay>) {
 }
 
 @Composable
-private fun DayCard(day: WorkDay, onDelete: (Punch) -> Unit, onAdd: () -> Unit) {
+private fun DayCard(day: WorkDay, onDelete: (Punch) -> Unit, onAdd: () -> Unit, onToggleDayOff: () -> Unit = {}) {
     var expanded by remember { mutableStateOf(false) }
     val e = LocalExtra.current
     val balColor = when {
@@ -209,7 +211,7 @@ private fun DayCard(day: WorkDay, onDelete: (Punch) -> Unit, onAdd: () -> Unit) 
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (day.punches.isEmpty()) (if (day.isWorkDay) "Sem batidas" else "Folga")
+                    if (day.punches.isEmpty()) (if (day.isWorkDay) "Sem batidas" else if (day.isDayOff) "Folga marcada" else "Folga")
                     else day.punches.joinToString("  ") { it.timestamp.toLocalDateTime().hhmm() },
                     style = MaterialTheme.typography.bodyMedium.merge(Tabular), maxLines = 1,
                 )
@@ -237,6 +239,11 @@ private fun DayCard(day: WorkDay, onDelete: (Punch) -> Unit, onAdd: () -> Unit) 
                     Icon(Icons.Outlined.Add, null)
                     Spacer(Modifier.width(6.dp))
                     Text("Lançar batida neste dia")
+                }
+                TextButton(onClick = onToggleDayOff) {
+                    Icon(Icons.Outlined.BeachAccess, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (day.isDayOff) "Desmarcar folga" else "Marcar como folga")
                 }
             }
         }
