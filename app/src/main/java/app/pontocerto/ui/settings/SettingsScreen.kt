@@ -47,6 +47,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.outlined.DeleteOutline
+import app.pontocerto.domain.toLocalDateTime
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -121,6 +123,8 @@ data class SettingsActions(
     val requestNotifications: () -> Unit,
     val listFolders: suspend () -> List<String>?,
     val diagnose: suspend () -> List<String>,
+    val deletedPunches: suspend () -> List<app.pontocerto.data.Punch> = { emptyList() },
+    val restorePunch: (app.pontocerto.data.Punch) -> Unit = {},
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -133,6 +137,8 @@ fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
     if (parserTest) ParserTestDialog(s) { parserTest = false }
     var diagnosing by remember { mutableStateOf(false) }
     if (diagnosing) DiagnoseDialog(actions.diagnose) { diagnosing = false }
+    var trash by remember { mutableStateOf(false) }
+    if (trash) DeletedDialog(actions.deletedPunches, actions.restorePunch) { trash = false }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(if (wide) 2 else 1),
@@ -264,6 +270,13 @@ fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
                     Text("Diagnosticar busca")
                 }
                 Hint("Não encontra as batidas? O diagnóstico mostra os e-mails encontrados e por que cada um foi aceito ou descartado.")
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.OutlinedButton(onClick = { trash = true }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Batidas excluídas")
+                }
+                Hint("Batidas de comprovante que você excluiu não voltam na busca. Aqui dá para restaurá-las.")
             }
         }
 
@@ -738,6 +751,42 @@ private fun DiagnoseDialog(run: suspend () -> List<String>, onDismiss: () -> Uni
                 TextButton(onClick = { clipboard.setText(AnnotatedString(l.joinToString("\n"))) }) { Text("Copiar") }
             }
         },
+    )
+}
+
+// ---------------------------------------------------------------------- batidas excluídas
+
+@Composable
+private fun DeletedDialog(
+    load: suspend () -> List<app.pontocerto.data.Punch>,
+    restore: (app.pontocerto.data.Punch) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var items by remember { mutableStateOf<List<app.pontocerto.data.Punch>?>(null) }
+    LaunchedEffect(Unit) { items = runCatching { load() }.getOrDefault(emptyList()) }
+    val fmt = remember { java.time.format.DateTimeFormatter.ofPattern("EEE dd/MM 'às' HH:mm", java.util.Locale("pt", "BR")) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Batidas excluídas") },
+        text = {
+            val l = items
+            when {
+                l == null -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                l.isEmpty() -> Text("Nenhuma batida de comprovante excluída nos últimos 30 dias.")
+                else -> LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    items(l, key = { it.id }) { p ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(p.timestamp.toLocalDateTime().format(fmt), style = MaterialTheme.typography.bodyLarge)
+                                p.nsr?.let { Text("NSR $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            }
+                            TextButton(onClick = { restore(p); items = l - p }) { Text("Restaurar") }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
     )
 }
 

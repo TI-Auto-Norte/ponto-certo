@@ -36,6 +36,14 @@ interface PunchDao {
     @Query("DELETE FROM punches WHERE id = :id AND source = 'MANUAL'")
     suspend fun hardDeleteManual(id: Long)
 
+    /** Batidas de e-mail excluídas pelo usuário (para restaurar). */
+    @Query("SELECT * FROM punches WHERE deleted = 1 AND source = 'EMAIL' AND timestamp >= :from ORDER BY timestamp DESC")
+    suspend fun deletedSince(from: Long): List<Punch>
+
+    /** Batidas manuais ativas num intervalo (para trocar pela do comprovante quando ele chega). */
+    @Query("SELECT * FROM punches WHERE deleted = 0 AND source = 'MANUAL' AND timestamp >= :from AND timestamp <= :to")
+    suspend fun manualBetween(from: Long, to: Long): List<Punch>
+
     @Query("DELETE FROM punches")
     suspend fun clearAll()
 }

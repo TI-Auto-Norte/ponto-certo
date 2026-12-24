@@ -32,6 +32,11 @@ class PunchRepository(
 ) {
     private val mutex = Mutex()
 
+    companion object {
+        /** Distância máxima para considerar que a batida manual e o comprovante são a mesma marcação. */
+        const val MANUAL_MATCH_MS = 20 * 60_000L
+    }
+
     fun observeRange(from: LocalDate, toInclusive: LocalDate): Flow<List<Punch>> =
         dao.observeBetween(from.startMillis(), toInclusive.endMillis())
 
@@ -45,6 +50,10 @@ class PunchRepository(
     /** Exclusão manual: e-mails viram "tombstone" para não voltarem na próxima busca. */
     suspend fun delete(punch: Punch) = dao.softDelete(punch.id)
     suspend fun restore(punch: Punch) = dao.restore(punch.id)
+
+    /** Batidas de comprovante excluídas nos últimos [days] dias, para o usuário restaurar. */
+    suspend fun deletedRecent(days: Long = 30): List<Punch> =
+        dao.deletedSince(LocalDate.now().minusDays(days).startMillis())
 
     private fun source(s: Settings): MailSource = when (s.provider) {
         MailProvider.GOOGLE -> GmailApiSource(context, s.email)
@@ -125,11 +134,19 @@ class PunchRepository(
                 val existing = dao.byMessage(key)
                 val status = when {
                     existing == null -> "NOVA (será lançada ao atualizar)"
-                    existing.deleted -> "já importada e EXCLUÍDA por você (não volta)"
+                    existing.deleted -> "já importada e EXCLUÍDA por você (restaure em Ajustes → Batidas excluídas)"
                     else -> "já lançada"
                 }
                 out += "✓ Batida ${pp.dateTime.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))}" +
                     (pp.nsr?.let { " · NSR $it" } ?: "") + " → $status"
+            }
+            // Comprovantes presentes no texto mas não lidos: mostra o trecho para corrigir o leitor.
+            val blocks = PunchEmailParser.countBlocks(m.subject, m.texts)
+            if (blocks > parsed.size) {
+                out += "⚠ O e-mail tem $blocks comprovante(s), mas só ${parsed.size} foram lidos. Trecho não lido:"
+                PunchEmailParser.unreadableBlocks(m.subject, m.texts).forEach { b ->
+                    out += "  \"" + b.replace('\n', ' ') + "\""
+                }
             }
         }
         out
@@ -164,7 +181,12 @@ class PunchRepository(
                         note = if (pp.fromReceivedTime) "Horário de recebimento do e-mail" else null,
                     )
                     val id = dao.insert(punch)
-                    if (id > 0) added += punch.copy(id = id)
+                    if (id > 0) {
+                        added += punch.copy(id = id)
+                        // O comprovante substitui a batida manual lançada para o mesmo horário.
+                        val t = punch.timestamp
+                        dao.manualBetween(t - MANUAL_MATCH_MS, t + MANUAL_MATCH_MS).forEach { dao.hardDeleteManual(it.id) }
+                    }
                 }
             }
             SyncResult(newPunches = added, scanned = messages.size)

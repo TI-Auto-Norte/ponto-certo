@@ -38,7 +38,12 @@ object PunchEmailParser {
     private val negative = Regex("""(?i)emiss|emitid|gerad|envi|impress|validade""")
 
     /** Formato do TOTVS RH Clock-In (Carol): "NSR: 100003 ... DATA: 17/12/2026 HORA: 19:58". */
-    private val clockIn = Regex("""(?i)DATA:\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*HORA:\s*(\d{1,2}):(\d{2})(?::(\d{2}))?""")
+    private val clockIn = Regex(
+        """(?i)DATA\s*:?\s*(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{4})\D{0,40}?HORA\s*:?\s*(\d{1,2})\s*[:hH]\s*(\d{2})(?:\s*:\s*(\d{2}))?"""
+    )
+
+    /** Início de cada comprovante dentro do e-mail. */
+    private val blockStart = Regex("""(?i)COMPROVANTE\s+DE\s+REGISTRO""")
 
     /**
      * Extrai todas as batidas do e-mail. Um e-mail da Carol pode trazer mais de um
@@ -52,6 +57,20 @@ object PunchEmailParser {
         allowReceivedFallback: Boolean,
     ): List<ParsedPunch> {
         val text = (listOf(subject) + bodies).joinToString("\n") { normalize(it) }
+
+        // 1) Cada comprovante começa com "COMPROVANTE DE REGISTRO DE PONTO": lê bloco a bloco,
+        //    com o NSR e o horário do próprio bloco. Mais robusto quando um bloco vem
+        //    formatado diferente dos outros (e-mails com vários comprovantes).
+        val starts = blockStart.findAll(text).map { it.range.first }.toList()
+        if (starts.isNotEmpty()) {
+            val fromBlocks = starts.mapIndexedNotNull { i, start ->
+                val block = text.substring(start, starts.getOrNull(i + 1) ?: text.length)
+                parseBlock(block)
+            }
+            if (fromBlocks.isNotEmpty()) return fromBlocks.distinctBy { it.nsr ?: it.dateTime.toString() }
+        }
+
+        // 2) Sem cabeçalho de comprovante: pares "DATA: ... HORA: ..." soltos no texto.
         val matches = clockIn.findAll(text).toList()
         if (matches.isNotEmpty()) {
             val nsrs = nsrRegex.findAll(text).toList()
@@ -65,6 +84,36 @@ object PunchEmailParser {
             }.distinctBy { it.nsr ?: it.dateTime.toString() }
         }
         return listOfNotNull(parse(subject, bodies, received, allowReceivedFallback))
+    }
+
+    /** Um bloco de comprovante: "DATA: dd/mm/aaaa HORA: hh:mm", ou qualquer data seguida de hora. */
+    private fun parseBlock(block: String): ParsedPunch? {
+        val nsr = nsrRegex.find(block)?.groupValues?.get(1)
+        clockIn.find(block)?.let { m ->
+            val g = m.groupValues
+            build(g[3], g[2], g[1], g[4], g[5], g[6])?.let { return ParsedPunch(it, nsr, fromReceivedTime = false) }
+        }
+        dateThenTime.findAll(block).forEach { m ->
+            val g = m.groupValues
+            build(g[3], g[2], g[1], g[4], g[5], g[6])?.let { return ParsedPunch(it, nsr, fromReceivedTime = false) }
+        }
+        return null
+    }
+
+    /** Quantos comprovantes o texto parece ter (para o diagnóstico). */
+    fun countBlocks(subject: String, bodies: List<String>): Int {
+        val text = (listOf(subject) + bodies).joinToString("\n") { normalize(it) }
+        return blockStart.findAll(text).count()
+    }
+
+    /** Trechos dos comprovantes que não puderam ser lidos (para o diagnóstico). */
+    fun unreadableBlocks(subject: String, bodies: List<String>): List<String> {
+        val text = (listOf(subject) + bodies).joinToString("\n") { normalize(it) }
+        val starts = blockStart.findAll(text).map { it.range.first }.toList()
+        return starts.mapIndexedNotNull { i, start ->
+            val block = text.substring(start, starts.getOrNull(i + 1) ?: text.length)
+            if (parseBlock(block) == null) block.take(400) else null
+        }
     }
 
     private data class Candidate(val dt: LocalDateTime, val start: Int, var score: Int = 0)
@@ -135,11 +184,19 @@ object PunchEmailParser {
     /** Remove HTML, entidades e espaços repetidos. */
     fun normalize(raw: String): String {
         var s = raw
+        // Quoted-printable que chegou sem decodificar ("=3D", quebras "=" no fim da linha).
+        if (s.contains("=3D", ignoreCase = true) && Regex("=\r?\n").containsMatchIn(s)) {
+            s = s.replace(Regex("=\r?\n"), "")
+                .replace(Regex("=([0-9A-Fa-f]{2})")) { m -> m.groupValues[1].toInt(16).toChar().toString() }
+        }
         if (s.contains('<') && s.contains('>')) {
             s = s.replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
                 .replace(Regex("(?i)<br\\s*/?>|</p>|</div>|</tr>|</td>|</li>"), "\n")
                 .replace(Regex("<[^>]+>"), " ")
         }
+        s = s.replace(Regex("[\\u200B-\\u200D\\u2060\\uFEFF\\u00AD]"), "")
+            .replace(Regex("[\\u2000-\\u200A\\u202F\\u205F\\u3000]"), " ")
+            .replace(Regex("(?i)&#x([0-9a-f]+);")) { m -> m.groupValues[1].toIntOrNull(16)?.toChar()?.toString() ?: "" }
         s = s.replace("&nbsp;", " ").replace("&amp;", "&").replace("&#58;", ":")
             .replace("&aacute;", "á").replace("&atilde;", "ã").replace("&ccedil;", "ç")
             .replace("&eacute;", "é").replace("&iacute;", "í").replace("&oacute;", "ó")

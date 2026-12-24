@@ -256,6 +256,8 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
                                     requestNotifications = requestNotifications,
                                     listFolders = { vm.listFolders() },
                                     diagnose = { vm.diagnose() },
+                                    deletedPunches = { vm.deletedPunches() },
+                                    restorePunch = { vm.restore(it) },
                                 ),
                             )
                         }

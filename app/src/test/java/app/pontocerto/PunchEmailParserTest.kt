@@ -89,6 +89,37 @@ class ClockInFormatTest {
         assertEquals(LocalDateTime.of(2026, 12, 17, 12, 1), r[1].dateTime)
     }
 
+    /** Caso real de 23/12: dois comprovantes no mesmo e-mail, o segundo formatado diferente. */
+    @Test fun segundoComprovanteComFormatoDiferente() {
+        val second = block("100002", "23/12/2026", "18:15")
+            .replace("DATA: 23/12/2026 HORA: 18:15", "DATA:</span> <span>23/12/2026</span>&#x20;&#x20;<b>HORA</b>&#8203;: 18:15")
+        val body = header + block("100001", "23/12/2026", "17:25") + second + footer
+        val r = PunchEmailParser.parseAll("Carol: Comprovante Clock-In", listOf(body), received, true)
+        assertEquals(listOf("100001", "100002"), r.map { it.nsr })
+        assertEquals(LocalDateTime.of(2026, 12, 23, 18, 15), r[1].dateTime)
+    }
+
+    @Test fun blocoSemRotuloHoraUsaDataEHora() {
+        val second = block("100002", "23/12/2026", "18:15").replace("DATA: 23/12/2026 HORA: 18:15", "Marcação em 23/12/2026 às 18:15")
+        val body = header + block("100001", "23/12/2026", "17:25") + second + footer
+        val r = PunchEmailParser.parseAll("Carol: Comprovante Clock-In", listOf(body), received, true)
+        assertEquals(2, r.size)
+        assertEquals(LocalDateTime.of(2026, 12, 23, 18, 15), r[1].dateTime)
+    }
+
+    @Test fun quotedPrintableSemDecodificar() {
+        val body = (header + block("100001", "23/12/2026", "17:25") + block("100002", "23/12/2026", "18:15") + footer)
+            .replace("=", "=3D").replace("DATA: 23/12/2026 HORA: 18:15", "DATA: 23/12/20=\r\n26 HORA: 18:15")
+        val r = PunchEmailParser.parseAll("Carol: Comprovante Clock-In", listOf(body), received, true)
+        assertEquals(listOf("100001", "100002"), r.map { it.nsr })
+    }
+
+    @Test fun diagnosticoContaBlocos() {
+        val body = header + block("1", "23/12/2026", "17:25") + block("2", "23/12/2026", "xx") + footer
+        assertEquals(2, PunchEmailParser.countBlocks("", listOf(body)))
+        assertEquals(1, PunchEmailParser.unreadableBlocks("", listOf(body)).size)
+    }
+
     @Test fun filtroPadraoAceitaCarol() {
         val d = app.pontocerto.data.Settings()
         assertTrue(MailFilter(d.senderFilter, d.subjectFilter).matches("Carol <naoresponda@carol.ai>", "Carol: Comprovante Clock-In"))

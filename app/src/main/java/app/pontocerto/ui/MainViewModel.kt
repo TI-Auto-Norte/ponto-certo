@@ -160,6 +160,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun diagnose(): List<String> = repo.diagnose()
+    suspend fun deletedPunches() = repo.deletedRecent()
 
     fun imapPassword(): String = app.settingsStore.imapPassword()
     fun setImapPassword(v: String) = app.settingsStore.setImapPassword(v)
