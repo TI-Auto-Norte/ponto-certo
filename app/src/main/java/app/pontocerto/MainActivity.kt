@@ -186,7 +186,7 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
                 update = { vm.update(it) },
                 imapPassword = vm::imapPassword,
                 setImapPassword = vm::setImapPassword,
-                testConnection = { vm.testConnection() },
+                testConnection = { vm.testConnection(it) },
                 requestNotifications = requestNotifications,
                 finish = { sync ->
                     vm.update { it.copy(onboardingDone = true) }

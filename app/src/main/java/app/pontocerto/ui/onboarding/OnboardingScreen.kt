@@ -87,7 +87,8 @@ data class OnboardingActions(
     val update: ((Settings) -> Settings) -> Unit,
     val imapPassword: () -> String,
     val setImapPassword: (String) -> Unit,
-    val testConnection: suspend () -> ConnectionTest,
+    /** Testa a conexão procurando comprovantes dos últimos N dias. */
+    val testConnection: suspend (days: Int) -> ConnectionTest,
     val requestNotifications: () -> Unit,
     /** Conclui (ou pula) o assistente; [sync] = buscar as batidas em seguida. */
     val finish: (sync: Boolean) -> Unit,
@@ -108,10 +109,11 @@ fun OnboardingScreen(
     var test by remember { mutableStateOf<ConnectionTest?>(null) }
     var testing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var testDays by rememberSaveable { mutableIntStateOf(3) }
     val runTest: () -> Unit = {
         if (!testing) scope.launch {
             testing = true; test = null
-            test = runCatching { actions.testConnection() }.getOrElse { ConnectionTest(false, it.message) }
+            test = runCatching { actions.testConnection(testDays) }.getOrElse { ConnectionTest(false, it.message) }
             testing = false
         }
     }
@@ -136,7 +138,7 @@ fun OnboardingScreen(
                     when (st) {
                         0 -> Welcome()
                         1 -> MailStep(s, actions, password) { password = it; actions.setImapPassword(it) }
-                        2 -> TestStep(test, testing, runTest)
+                        2 -> TestStep(test, testing, testDays, { testDays = it }, runTest)
                         3 -> WorkdayStep(s, actions.update)
                         4 -> PermissionsStep(status, actions.requestNotifications)
                         else -> DoneStep(s, test, status)
@@ -155,13 +157,15 @@ fun OnboardingScreen(
                 when (step) {
                     0 -> Button(onClick = { step = 1 }) { Text("Começar") }
                     STEPS - 1 -> Button(onClick = { actions.finish(true) }) { Text("Concluir e buscar batidas") }
-                    else -> Button(
-                        enabled = canNext,
-                        onClick = {
-                            if (step == 1) runTest() // já testa ao sair da etapa do e-mail
-                            step++
-                        },
-                    ) { Text(if (step == 2 && test?.ok != true && !testing) "Continuar mesmo assim" else "Continuar") }
+                    else -> Button(enabled = canNext, onClick = { step++ }) {
+                        Text(
+                            when {
+                                step != 2 || testing || test?.ok == true -> "Continuar"
+                                test == null -> "Pular o teste"
+                                else -> "Continuar mesmo assim"
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -277,15 +281,29 @@ private fun Numbered(n: Int, text: String) {
 }
 
 @Composable
-private fun TestStep(test: ConnectionTest?, testing: Boolean, retry: () -> Unit) {
+private fun TestStep(test: ConnectionTest?, testing: Boolean, days: Int, onDays: (Int) -> Unit, run: () -> Unit) {
     val e = LocalExtra.current
-    StepTitle("Testando o e-mail", "Conectando na sua caixa e procurando comprovantes dos últimos 30 dias.")
+    StepTitle("Testar o e-mail", "O app conecta na sua caixa e procura comprovantes da Carol. Quanto mais dias, mais demora.")
     SurfaceCard(Modifier.fillMaxWidth()) {
+        Text("Procurar nos últimos ${if (days == 1) "1 dia" else "$days dias"}", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(1, 3, 7, 15, 30).forEach { d ->
+                Chip("$d", days == d, Modifier.weight(1f)) { if (!testing) onDays(d) }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = run, enabled = !testing, modifier = Modifier.fillMaxWidth()) {
+            Text(if (test == null) "Testar" else "Testar de novo")
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    if (testing || test != null) SurfaceCard(Modifier.fillMaxWidth()) {
         when {
             testing || test == null -> Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
                 Spacer(Modifier.width(16.dp))
-                Text("Conectando…", style = MaterialTheme.typography.titleMedium)
+                Text("Procurando nos últimos ${if (days == 1) "1 dia" else "$days dias"}…", style = MaterialTheme.typography.titleMedium)
             }
             test.ok -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -300,8 +318,8 @@ private fun TestStep(test: ConnectionTest?, testing: Boolean, retry: () -> Unit)
                     test.latest?.let { Text("O mais recente: ${it.format(f)}.", style = MaterialTheme.typography.bodyLarge) }
                 } else {
                     Text(
-                        "A conexão funcionou, mas nenhum comprovante da Carol apareceu nos últimos 30 dias. " +
-                            "Se você ainda não bateu o ponto com este e-mail, tudo bem. Se já bateu, confira se é o e-mail certo.",
+                        "A conexão funcionou, mas nenhum comprovante da Carol apareceu nesse período. " +
+                            "Tente mais dias, ou, se ainda não bateu o ponto com este e-mail, pode seguir.",
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 }
@@ -320,10 +338,6 @@ private fun TestStep(test: ConnectionTest?, testing: Boolean, retry: () -> Unit)
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-        if (!testing && test != null) {
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = retry) { Text("Testar de novo") }
         }
     }
 }
@@ -386,14 +400,15 @@ private fun WorkdayStep(s: Settings, up: ((Settings) -> Settings) -> Unit) {
 }
 
 @Composable
-private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+private fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
-        onClick = onClick, shape = RoundedCornerShape(10.dp),
+        onClick = onClick, shape = RoundedCornerShape(10.dp), modifier = modifier,
         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
     ) {
         Text(
             text,
             color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
         )
     }

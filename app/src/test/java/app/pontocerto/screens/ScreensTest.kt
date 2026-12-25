@@ -129,7 +129,7 @@ class ScreensTest {
             Themed(s) {
                 app.pontocerto.ui.onboarding.OnboardingScreen(
                     s,
-                    app.pontocerto.ui.onboarding.OnboardingActions({}, { "abcdabcdabcdabcd" }, {}, { app.pontocerto.data.ConnectionTest(true, null) }, {}, {}),
+                    app.pontocerto.ui.onboarding.OnboardingActions({}, { "abcdabcdabcdabcd" }, {}, { _ -> app.pontocerto.data.ConnectionTest(true, null) }, {}, {}),
                     startStep = step,
                     status = app.pontocerto.health.SystemStatus(notifications = true, reminderChannel = true, exactAlarms = false, battery = false),
                 )
@@ -137,6 +137,7 @@ class ScreensTest {
         }
     @Test fun assistente_0_boasvindas() = onboarding(0)
     @Test fun assistente_1_email() = onboarding(1)
+    @Test fun assistente_2_teste() = onboarding(2)
     @Test fun assistente_3_jornada() = onboarding(3, settings.copy(themeId = "autonorte", themeMode = ThemeMode.LIGHT, email = "fulano@gmail.com", lunchMinutes = 96))
     @Test fun assistente_4_permissoes() = onboarding(4)
     @Test fun assistente_5_pronto() = onboarding(5)

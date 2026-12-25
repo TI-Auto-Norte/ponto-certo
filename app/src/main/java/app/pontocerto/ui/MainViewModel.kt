@@ -176,7 +176,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun diagnose(): List<String> = repo.diagnose()
-    suspend fun testConnection() = repo.testConnection()
+    suspend fun testConnection(days: Int) = repo.testConnection(days.toLong())
     suspend fun lastReceipt() = repo.lastReceipt()
 
     /** Próximo lembrete, para a tela de saúde. */
