@@ -24,7 +24,7 @@ jobs:
             git push -f origin "refs/tags/$1"
             echo "$1 -> $2"
           }
-          move v1.1.0 a4f9534171a127655c5838447fd382a98f419246
+          move v1.1.0 13a04c4e5c8b80829723ef83ae0a0b0d0bdb456c
           move v1.1.1 fbf39f29f4c6a1607ecf56da2d04637b017810de
           move v1.1.2 ce302675807334a91473f96e13fd64101f02ed5e
           move v1.1.3 9cb1c9818053ed9d6daa18f168f36585f9d62c21
