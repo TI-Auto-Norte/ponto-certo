@@ -63,6 +63,9 @@ data class Settings(
     /** Períodos de férias: valem como folga em todos os dias do período. */
     val vacations: List<Vacation> = emptyList(),
 
+    /** Assistente de primeira configuração concluído (ou pulado). */
+    val onboardingDone: Boolean = false,
+
     // Estado
     val lastSyncAt: Long = 0L,
     val lastSyncError: String? = null,

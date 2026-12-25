@@ -41,6 +41,19 @@ class ReminderScheduler(private val context: Context) {
         return base
     }
 
+    /** Quando toca o próximo lembrete (hoje ou no próximo dia de trabalho), se houver. */
+    fun nextReminder(s: Settings, today: LocalDate, punches: List<Punch>, now: LocalDateTime): LocalDateTime? {
+        if (!s.alarmsEnabled) return null
+        val before = s.alarmMinutesBefore.toLong()
+        if (s.isWorkDay(today)) {
+            val expected = effectiveExpected(s, today, punches)
+            Slot.entries.drop(punches.size).map { expected.getValue(it).minusMinutes(before) }
+                .firstOrNull { it.isAfter(now) }?.let { return it }
+        }
+        return (1L..400L).asSequence().map { today.plusDays(it) }.firstOrNull { s.isWorkDay(it) }
+            ?.atTime(s.entryTime)?.minusMinutes(before)
+    }
+
     /** Próxima batida pendente de hoje e seu horário esperado. */
     fun pendingSlot(s: Settings, date: LocalDate, punches: List<Punch>): Pair<Slot, LocalDateTime>? {
         if (!s.isWorkDay(date)) return null

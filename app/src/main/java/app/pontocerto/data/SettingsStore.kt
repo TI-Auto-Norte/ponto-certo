@@ -54,6 +54,7 @@ class SettingsStore(private val context: Context) {
         val themeMode = stringPreferencesKey("themeMode")
         val layout = stringPreferencesKey("layout")
         val lastSyncAt = longPreferencesKey("lastSyncAt")
+        val onboardingDone = booleanPreferencesKey("onboardingDone")
         val lastSyncError = stringPreferencesKey("lastSyncError")
     }
 
@@ -143,12 +144,15 @@ class SettingsStore(private val context: Context) {
             themeMode = this[K.themeMode]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: d.themeMode,
             layoutStyle = this[K.layout]?.let { runCatching { LayoutStyle.valueOf(it) }.getOrNull() } ?: d.layoutStyle,
             lastSyncAt = this[K.lastSyncAt] ?: 0L,
+            // Quem já usava o app antes do assistente (e-mail preenchido) não vê o assistente.
+            onboardingDone = this[K.onboardingDone] ?: !this[K.email].isNullOrBlank(),
             lastSyncError = this[K.lastSyncError],
         )
     }
 
     private fun MutablePreferences.write(s: Settings) {
         this[K.weeklyHours] = s.weeklyHours
+        this[K.onboardingDone] = s.onboardingDone
         this[K.workDays] = s.workDays.sortedBy { it.value }.joinToString(",") { it.name }
         // Guarda folgas de até 1 ano atrás (o histórico usa as passadas para não contar saldo negativo).
         val keepFrom = java.time.LocalDate.now().minusYears(1)

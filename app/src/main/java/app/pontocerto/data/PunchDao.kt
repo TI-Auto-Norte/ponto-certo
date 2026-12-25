@@ -17,6 +17,9 @@ interface PunchDao {
     @Query("SELECT * FROM punches WHERE deleted = 0 ORDER BY timestamp")
     suspend fun all(): List<Punch>
 
+    @Query("SELECT * FROM punches WHERE deleted = 0 AND source = 'EMAIL' ORDER BY timestamp DESC LIMIT 1")
+    suspend fun lastEmail(): Punch?
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(punch: Punch): Long
 

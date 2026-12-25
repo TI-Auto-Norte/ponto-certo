@@ -124,10 +124,53 @@ class ScreensTest {
             }
         }
     }
+    private fun onboarding(step: Int, s: Settings = settings.copy(themeId = "autonorte", themeMode = ThemeMode.LIGHT, email = "fulano@gmail.com")) =
+        paparazzi.snapshot {
+            Themed(s) {
+                app.pontocerto.ui.onboarding.OnboardingScreen(
+                    s,
+                    app.pontocerto.ui.onboarding.OnboardingActions({}, { "abcdabcdabcdabcd" }, {}, { app.pontocerto.data.ConnectionTest(true, null) }, {}, {}),
+                    startStep = step,
+                    status = app.pontocerto.health.SystemStatus(notifications = true, reminderChannel = true, exactAlarms = false, battery = false),
+                )
+            }
+        }
+    @Test fun assistente_0_boasvindas() = onboarding(0)
+    @Test fun assistente_1_email() = onboarding(1)
+    @Test fun assistente_3_jornada() = onboarding(3)
+    @Test fun assistente_4_permissoes() = onboarding(4)
+    @Test fun assistente_5_pronto() = onboarding(5)
+
+    private val healthInputs = app.pontocerto.health.HealthInputs(
+        now = now, notificationsAllowed = true, reminderChannelOn = true, exactAlarmsAllowed = false,
+        batteryUnrestricted = false, provider = app.pontocerto.data.MailProvider.IMAP, email = "fulano@gmail.com", passwordSet = true,
+        lastSyncAt = now.minusMinutes(12).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), lastSyncError = null,
+        lastReceipt = now.minusHours(3), autoSearchEnabled = true, alarmsEnabled = true, hasWorkDays = true,
+        nextReminder = now.plusMinutes(120), currentVersion = "1.3.0", updateVersion = null,
+    )
+    private fun health(i: app.pontocerto.health.HealthInputs, themeId: String = "autonorte", mode: ThemeMode = ThemeMode.LIGHT) {
+        val s = settings.copy(themeId = themeId, themeMode = mode)
+        paparazzi.snapshot {
+            Themed(s) { app.pontocerto.ui.health.HealthScreen(app.pontocerto.health.HealthCheck.evaluate(i), {}, {}, {}, {}) }
+        }
+    }
+    @Test fun saude_problemas() = health(healthInputs)
+    @Test fun saude_ok_escuro() = health(healthInputs.copy(exactAlarmsAllowed = true, batteryUnrestricted = true), "grafite", ThemeMode.DARK)
+    @Test fun settings_saude() = settingsShotWith(
+        settings.copy(themeId = "autonorte", themeMode = ThemeMode.LIGHT),
+        app.pontocerto.health.HealthCheck.evaluate(healthInputs),
+    )
+
     @Test fun home_folga() = home(settings.copy(themeId = "autonorte", themeMode = ThemeMode.LIGHT, daysOff = setOf(date)))
 
     @Test fun settings_grafite() = settingsShot(settings.copy(themeId = "grafite", themeMode = ThemeMode.DARK))
     @Test fun settings_halden() = settingsShot(settings.copy(themeId = "halden", themeMode = ThemeMode.LIGHT))
+
+    private fun settingsShotWith(s: Settings, health: List<app.pontocerto.health.HealthItem>) {
+        paparazzi.snapshot {
+            Themed(s) { SettingsScreen(s, false, SettingsActions({}, { "" }, {}, {}, {}, {}, { listOf("INBOX") }, { emptyList() }, health = health)) }
+        }
+    }
 
     private fun settingsShot(s: Settings) {
         paparazzi.snapshot {

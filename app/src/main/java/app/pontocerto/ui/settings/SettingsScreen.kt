@@ -126,6 +126,9 @@ data class SettingsActions(
     val diagnose: suspend () -> List<String>,
     val deletedPunches: suspend () -> List<app.pontocerto.data.Punch> = { emptyList() },
     val restorePunch: (app.pontocerto.data.Punch) -> Unit = {},
+    val health: List<app.pontocerto.health.HealthItem> = emptyList(),
+    val openHealth: () -> Unit = {},
+    val openWizard: () -> Unit = {},
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -150,6 +153,9 @@ fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Text("Configurações", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
+        }
+        if (actions.health.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+            app.pontocerto.ui.health.HealthSummaryCard(actions.health, actions.openHealth)
         }
 
         // ------------------------------------------------------------------ Jornada
@@ -411,6 +417,8 @@ fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
                         )
                     }
                 }) { Text("Ver versões publicadas") }
+                Spacer(Modifier.height(4.dp))
+                androidx.compose.material3.OutlinedButton(onClick = actions.openWizard) { Text("Refazer o assistente de configuração") }
             }
         }
     }

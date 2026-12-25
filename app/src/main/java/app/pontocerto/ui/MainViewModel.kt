@@ -176,6 +176,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun diagnose(): List<String> = repo.diagnose()
+    suspend fun testConnection() = repo.testConnection()
+    suspend fun lastReceipt() = repo.lastReceipt()
+
+    /** Próximo lembrete, para a tela de saúde. */
+    suspend fun nextReminder(): LocalDateTime? {
+        val s = app.settingsStore.current()
+        val now = LocalDateTime.now()
+        return app.scheduler.nextReminder(s, now.toLocalDate(), repo.day(now.toLocalDate()), now)
+    }
     suspend fun deletedPunches() = repo.deletedRecent()
 
     fun imapPassword(): String = app.settingsStore.imapPassword()

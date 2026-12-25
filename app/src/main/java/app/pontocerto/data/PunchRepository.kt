@@ -5,6 +5,7 @@ import android.content.Context
 import app.pontocerto.domain.endMillis
 import app.pontocerto.domain.startMillis
 import app.pontocerto.domain.toEpochMillis
+import app.pontocerto.domain.toLocalDateTime
 import app.pontocerto.domain.zone
 import app.pontocerto.email.ConsentRequiredException
 import app.pontocerto.email.GmailApiSource
@@ -17,6 +18,14 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import java.time.LocalDateTime
+
+data class ConnectionTest(
+    val ok: Boolean,
+    val error: String?,
+    val emails: Int = 0,
+    val receipts: Int = 0,
+    val latest: LocalDateTime? = null,
+)
 
 data class SyncResult(
     val newPunches: List<Punch> = emptyList(),
@@ -58,6 +67,29 @@ class PunchRepository(
     private fun source(s: Settings): MailSource = when (s.provider) {
         MailProvider.GOOGLE -> GmailApiSource(context, s.email)
         MailProvider.IMAP -> ImapSource(context, s.imapHost, s.email, settingsStore.imapPassword())
+    }
+
+    suspend fun lastReceipt(): LocalDateTime? = dao.lastEmail()?.timestamp?.toLocalDateTime()
+
+    /**
+     * Teste do assistente: conecta com a configuração atual e conta os comprovantes dos
+     * últimos [days] dias, sem gravar nada.
+     */
+    suspend fun testConnection(days: Long = 30): ConnectionTest = mutex.withLock {
+        val s = settingsStore.current()
+        if (!s.isMailConfigured) return ConnectionTest(false, "Informe o e-mail.")
+        val since = LocalDate.now().minusDays(days).atStartOfDay(zone).toInstant()
+        try {
+            val messages = source(s).fetch(since, MailFilter(s.senderFilter, s.subjectFilter, s.mailFolder), limit = 200)
+            val punches = messages.flatMap { m ->
+                PunchEmailParser.parseAll(m.subject, m.texts, LocalDateTime.ofInstant(m.received, zone), s.useReceivedTimeFallback)
+            }
+            ConnectionTest(true, null, emails = messages.size, receipts = punches.size, latest = punches.maxOfOrNull { it.dateTime })
+        } catch (e: ConsentRequiredException) {
+            ConnectionTest(false, "Falta autorizar o acesso ao Gmail.")
+        } catch (e: Exception) {
+            ConnectionTest(false, app.pontocerto.health.HealthCheck.friendlyError(e.message ?: e.javaClass.simpleName))
+        }
     }
 
     /** Lista pastas/marcadores da conta configurada. */

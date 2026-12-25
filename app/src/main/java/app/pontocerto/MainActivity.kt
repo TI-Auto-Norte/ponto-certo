@@ -44,6 +44,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
+import app.pontocerto.health.HealthCheck
+import app.pontocerto.health.HealthFix
+import app.pontocerto.health.HealthInputs
+import app.pontocerto.health.HealthItem
+import app.pontocerto.health.HealthLevel
+import app.pontocerto.health.SystemFix
+import app.pontocerto.health.rememberSystemStatus
+import app.pontocerto.ui.health.HealthScreen
+import app.pontocerto.ui.onboarding.OnboardingActions
+import app.pontocerto.ui.onboarding.OnboardingScreen
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -121,8 +134,9 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
     val requestNotifications = {
         if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
-    LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= 33 &&
+    // Na primeira abertura quem pede a permissão é o assistente, na etapa de permissões.
+    LaunchedEffect(s.onboardingDone) {
+        if (s.onboardingDone && Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) requestNotifications()
     }
@@ -164,12 +178,59 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
         }
     }
 
+    // ---- Assistente de primeira configuração
+    if (!s.onboardingDone) {
+        OnboardingScreen(
+            s,
+            OnboardingActions(
+                update = { vm.update(it) },
+                imapPassword = vm::imapPassword,
+                setImapPassword = vm::setImapPassword,
+                testConnection = { vm.testConnection() },
+                requestNotifications = requestNotifications,
+                finish = { sync ->
+                    vm.update { it.copy(onboardingDone = true) }
+                    if (sync) vm.refresh(1)
+                },
+            ),
+        )
+        return
+    }
+
     val today by vm.todayState.collectAsStateWithLifecycle()
     val now by vm.now.collectAsStateWithLifecycle()
     val syncing by vm.syncing.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
     val period by vm.historyDays.collectAsState()
     val update by vm.update.collectAsStateWithLifecycle()
+
+    // ---- Saúde do app
+    val system = rememberSystemStatus()
+    var healthTick by remember { mutableIntStateOf(0) }
+    val healthData by produceState<Pair<java.time.LocalDateTime?, java.time.LocalDateTime?>>(
+        null to null, s, today?.day?.punches?.size, healthTick,
+    ) { value = runCatching { vm.lastReceipt() to vm.nextReminder() }.getOrDefault(null to null) }
+    val health = HealthCheck.evaluate(
+        HealthInputs(
+            now = java.time.LocalDateTime.now(),
+            notificationsAllowed = system.notifications,
+            reminderChannelOn = system.reminderChannel,
+            exactAlarmsAllowed = system.exactAlarms,
+            batteryUnrestricted = system.battery,
+            provider = s.provider,
+            email = s.email,
+            passwordSet = remember(s, healthTick) { vm.imapPassword().isNotBlank() },
+            lastSyncAt = s.lastSyncAt,
+            lastSyncError = s.lastSyncError,
+            lastReceipt = healthData.first,
+            autoSearchEnabled = s.autoSearchEnabled,
+            alarmsEnabled = s.alarmsEnabled,
+            hasWorkDays = s.workDays.isNotEmpty(),
+            nextReminder = healthData.second,
+            currentVersion = BuildConfig.VERSION_NAME,
+            updateVersion = update?.version,
+        )
+    )
 
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination?.route ?: Dest.HOME.route
@@ -226,7 +287,8 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
                         composable(Dest.HOME.route) {
                             HomeScreen(
                                 settings = s, state = today, now = now, syncing = syncing, wide = wide,
-                                warnings = updateWarning(ctx, update) + warnings(s, today, onSettings = { go(Dest.SETTINGS) }),
+                                warnings = updateWarning(ctx, update) + warnings(s, today, onSettings = { go(Dest.SETTINGS) }) +
+                                    healthWarning(health) { nav.navigate(HEALTH_ROUTE) },
                                 actions = HomeActions(
                                     refresh = { vm.refresh() },
                                     addManual = vm::addManual,
@@ -261,7 +323,36 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
                                     diagnose = { vm.diagnose() },
                                     deletedPunches = { vm.deletedPunches() },
                                     restorePunch = { vm.restore(it) },
+                                    health = health,
+                                    openHealth = { nav.navigate(HEALTH_ROUTE) },
+                                    openWizard = { vm.update { it.copy(onboardingDone = false) } },
                                 ),
+                            )
+                        }
+                        composable(HEALTH_ROUTE) {
+                            HealthScreen(
+                                items = health,
+                                onFix = { fix ->
+                                    when (fix) {
+                                        HealthFix.NOTIFICATIONS -> if (Build.VERSION.SDK_INT >= 33 && !system.notifications) {
+                                            requestNotifications(); SystemFix.notificationSettings(ctx)
+                                        } else SystemFix.notificationSettings(ctx)
+                                        HealthFix.REMINDER_CHANNEL -> SystemFix.reminderChannel(ctx)
+                                        HealthFix.EXACT_ALARMS -> SystemFix.exactAlarms(ctx)
+                                        HealthFix.BATTERY -> SystemFix.battery(ctx)
+                                        HealthFix.MAIL_SETTINGS -> go(Dest.SETTINGS)
+                                        HealthFix.SYNC_NOW -> { vm.refresh(); healthTick++ }
+                                        HealthFix.AUTO_SEARCH -> vm.update { it.copy(autoSearchEnabled = true) }
+                                        HealthFix.ALARMS -> vm.update { it.copy(alarmsEnabled = true) }
+                                        HealthFix.UPDATE -> update?.let { r ->
+                                            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.apkUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                        }
+                                        HealthFix.NONE -> Unit
+                                    }
+                                },
+                                onBack = { nav.popBackStack() },
+                                onRecheck = { healthTick++ },
+                                onWizard = { vm.update { it.copy(onboardingDone = false) } },
                             )
                         }
                     }
@@ -269,6 +360,21 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
             }
         }
     }
+}
+
+private const val HEALTH_ROUTE = "health"
+
+/** Aviso na tela Hoje quando algo impede o app de funcionar (o e-mail já tem aviso próprio). */
+private fun healthWarning(items: List<HealthItem>, open: () -> Unit): List<Warning> {
+    val errors = items.filter { it.level == HealthLevel.ERROR && it.id != "mail" }
+    if (errors.isEmpty()) return emptyList()
+    return listOf(
+        Warning(
+            if (errors.size == 1) errors[0].title else "${errors.size} problemas no app",
+            if (errors.size == 1) errors[0].detail else errors.joinToString(" · ") { it.title },
+            "Corrigir", open, severe = true,
+        )
+    )
 }
 
 private fun updateWarning(ctx: android.content.Context, r: app.pontocerto.update.Release?): List<Warning> =
