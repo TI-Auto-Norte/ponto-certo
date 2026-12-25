@@ -108,6 +108,22 @@ class ScreensTest {
     @Test fun home_ferias() = home(
         settings.copy(themeId = "autonorte", themeMode = ThemeMode.LIGHT, vacations = listOf(app.pontocerto.data.Vacation(date.minusDays(3), date.plusDays(11))))
     )
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+    @Test fun calendario_periodo() {
+        val s = settings.copy(themeId = "autonorte", themeMode = ThemeMode.LIGHT)
+        val ms = { d: LocalDate -> d.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli() }
+        paparazzi.snapshot {
+            Themed(s) {
+                androidx.compose.material3.Surface {
+                    val st = androidx.compose.material3.rememberDateRangePickerState(
+                        initialSelectedStartDateMillis = ms(LocalDate.of(2027, 1, 4)),
+                        initialSelectedEndDateMillis = ms(LocalDate.of(2027, 1, 22)),
+                    )
+                    app.pontocerto.ui.settings.RangePickerBody(st, "Período de férias")
+                }
+            }
+        }
+    }
     @Test fun home_folga() = home(settings.copy(themeId = "autonorte", themeMode = ThemeMode.LIGHT, daysOff = setOf(date)))
 
     @Test fun settings_grafite() = settingsShot(settings.copy(themeId = "grafite", themeMode = ThemeMode.DARK))

@@ -898,12 +898,44 @@ private fun DaysOffPicker(title: String, onDismiss: () -> Unit, onConfirm: (java
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     ) {
-        androidx.compose.material3.DateRangePicker(
-            state = state,
-            modifier = Modifier.heightIn(max = 520.dp),
-            title = { Text(title, Modifier.padding(start = 24.dp, top = 16.dp)) },
-        )
+        RangePickerBody(state, title)
     }
+}
+
+/** Calendário de período usado nas folgas e nas férias (separado para os testes de print). */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun RangePickerBody(state: androidx.compose.material3.DateRangePickerState, title: String) {
+    fun toDate(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+    androidx.compose.material3.DateRangePicker(
+        state = state,
+        modifier = Modifier.heightIn(max = 520.dp),
+        title = { Text(title, Modifier.padding(start = 24.dp, top = 16.dp)) },
+        // Cabeçalho próprio e compacto: o padrão usa fonte enorme e quebra "Data de término"
+        // letra por letra em telas estreitas.
+        headline = {
+            val f = remember { java.time.format.DateTimeFormatter.ofPattern("EEE, dd/MM/yyyy", java.util.Locale("pt", "BR")) }
+            val start = state.selectedStartDateMillis?.let { toDate(it).format(f) }
+            val end = state.selectedEndDateMillis?.let { toDate(it).format(f) }
+            Column(Modifier.padding(start = 24.dp, end = 12.dp, bottom = 8.dp)) {
+                Text(
+                    if (start == null) "Toque no primeiro dia" else "De $start",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    when {
+                        start == null -> "e depois no último (ou só em um dia)"
+                        end == null -> "Toque no último dia, ou em Marcar para um dia só"
+                        else -> "até $end"
+                    },
+                    style = if (end != null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+                    color = if (end != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        showModeToggle = false,
+    )
 }
 
 // ---------------------------------------------------------------------- batidas excluídas
