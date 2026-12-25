@@ -137,6 +137,8 @@ fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
     val up = actions.update
     var timeEdit by remember { mutableStateOf<Triple<String, LocalTime, (LocalTime) -> Unit>?>(null) }
     timeEdit?.let { (title, t, set) -> TimePickerDialog(title, t, set) { timeEdit = null } }
+    var lunchEdit by remember { mutableStateOf(false) }
+    if (lunchEdit) app.pontocerto.ui.components.LunchDurationDialog(s.lunchMinutes, { m -> up { it.copy(lunchMinutes = m) } }) { lunchEdit = false }
     var parserTest by remember { mutableStateOf(false) }
     if (parserTest) ParserTestDialog(s) { parserTest = false }
     var diagnosing by remember { mutableStateOf(false) }
@@ -187,10 +189,12 @@ fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
                 TimeRow("Horário de entrada", s.entryTime) { timeEdit = Triple("Entrada", s.entryTime) { t -> up { it.copy(entryTime = t) } } }
                 TimeRow("Início do almoço", s.lunchStart) { timeEdit = Triple("Início do almoço", s.lunchStart) { t -> up { it.copy(lunchStart = t) } } }
                 Stepper(
-                    "Tempo de almoço", "${s.lunchMinutes} min",
-                    onMinus = { up { it.copy(lunchMinutes = (it.lunchMinutes - 5).coerceAtLeast(0)) } },
-                    onPlus = { up { it.copy(lunchMinutes = (it.lunchMinutes + 5).coerceAtMost(240)) } },
+                    "Tempo de almoço", app.pontocerto.ui.components.durationLabel(s.lunchMinutes),
+                    onMinus = { up { it.copy(lunchMinutes = (it.lunchMinutes - 1).coerceAtLeast(0)) } },
+                    onPlus = { up { it.copy(lunchMinutes = (it.lunchMinutes + 1).coerceAtMost(240)) } },
+                    onValueClick = { lunchEdit = true },
                 )
+                Hint("Toque no tempo para digitar os minutos (ex.: 96 para 1h36).")
                 TimeRow("Horário de saída", s.exitTime) { timeEdit = Triple("Saída", s.exitTime) { t -> up { it.copy(exitTime = t) } } }
                 Divider()
                 Stepper(
@@ -447,11 +451,19 @@ private fun Hint(text: String, warn: Boolean = false) {
 }
 
 @Composable
-private fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
+private fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit, onValueClick: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         FilledTonalIconButton(onClick = onMinus, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Remove, "Diminuir") }
-        Text(value, style = MaterialTheme.typography.titleMedium.merge(Tabular), modifier = Modifier.widthIn(min = 72.dp).padding(horizontal = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(
+            value, style = MaterialTheme.typography.titleMedium.merge(Tabular),
+            color = if (onValueClick != null) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Unspecified,
+            textDecoration = if (onValueClick != null) androidx.compose.ui.text.style.TextDecoration.Underline else null,
+            modifier = Modifier.widthIn(min = 72.dp)
+                .then(if (onValueClick != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onValueClick) else Modifier)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
         FilledTonalIconButton(onClick = onPlus, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Add, "Aumentar") }
     }
 }

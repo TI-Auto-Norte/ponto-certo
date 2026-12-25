@@ -286,3 +286,48 @@ fun ManualPunchDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
 }
+
+/** "1h36", "1h", "45 min". */
+fun durationLabel(minutes: Int): String = when {
+    minutes < 60 -> "$minutes min"
+    minutes % 60 == 0 -> "${minutes / 60}h"
+    else -> "${minutes / 60}h${(minutes % 60).toString().padStart(2, '0')}"
+}
+
+/** Tempo de almoço com precisão de minuto: digitar ou ajustar de 1 em 1 / 5 em 5. */
+@Composable
+fun LunchDurationDialog(initial: Int, onConfirm: (Int) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(initial.toString()) }
+    val minutes = text.toIntOrNull()
+    val valid = minutes != null && minutes in 0..240
+    fun set(v: Int) { text = v.coerceIn(0, 240).toString() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Tempo de almoço") },
+        text = {
+            Column {
+                androidx.compose.material3.OutlinedTextField(
+                    value = text,
+                    onValueChange = { v -> text = v.filter(Char::isDigit).take(3) },
+                    label = { Text("Minutos") },
+                    singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    supportingText = { Text(if (valid) "= ${durationLabel(minutes!!)}" else "De 0 a 240 minutos") },
+                    isError = !valid,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    listOf(-5, -1, +1, +5).forEach { d ->
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = { set((minutes ?: initial) + d) },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+                        ) { Text(if (d > 0) "+$d" else "−${-d}") }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(enabled = valid, onClick = { onConfirm(minutes!!); onDismiss() }) { Text("OK") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}

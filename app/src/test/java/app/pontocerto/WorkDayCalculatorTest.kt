@@ -95,3 +95,21 @@ class VacationTest {
         assertEquals(emptyList<app.pontocerto.data.Vacation>(), app.pontocerto.data.Vacation.decode("lixo;2027-13-01..x"))
     }
 }
+
+class LunchMinutesTest {
+    @Test fun almocoDe1h36() {
+        val date = LocalDate.of(2027, 1, 13)
+        val s = Settings(lunchMinutes = 96, entryTime = java.time.LocalTime.of(8, 0), weeklyHours = 44.0)
+        val p = listOf(
+            Punch(id = 1, timestamp = date.atTime(8, 0).toEpochMillis(), source = PunchSource.EMAIL),
+            Punch(id = 2, timestamp = date.atTime(12, 0).toEpochMillis(), source = PunchSource.EMAIL),
+        )
+        // Volta prevista = saída para o almoço + 1h36.
+        val exp = WorkDayCalculator.compute(s, date, p, date.atTime(12, 30))
+        assertEquals("1h36", app.pontocerto.ui.components.durationLabel(96))
+        assertEquals("1h", app.pontocerto.ui.components.durationLabel(60))
+        assertEquals("45 min", app.pontocerto.ui.components.durationLabel(45))
+        // Carga diária 8h48 → saída = 08:00 + 8h48 + 1h36 = 18:24.
+        assertEquals(date.atTime(18, 24), exp.predictedExit)
+    }
+}

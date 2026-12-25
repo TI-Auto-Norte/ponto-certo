@@ -137,7 +137,7 @@ class ScreensTest {
         }
     @Test fun assistente_0_boasvindas() = onboarding(0)
     @Test fun assistente_1_email() = onboarding(1)
-    @Test fun assistente_3_jornada() = onboarding(3)
+    @Test fun assistente_3_jornada() = onboarding(3, settings.copy(themeId = "autonorte", themeMode = ThemeMode.LIGHT, email = "fulano@gmail.com", lunchMinutes = 96))
     @Test fun assistente_4_permissoes() = onboarding(4)
     @Test fun assistente_5_pronto() = onboarding(5)
 

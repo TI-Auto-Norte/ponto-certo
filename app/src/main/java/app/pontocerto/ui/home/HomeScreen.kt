@@ -325,7 +325,7 @@ private fun HeroCard(settings: Settings, state: TodayState, now: LocalDateTime) 
                         HeroStat(if (day.isWorkDay) "Saldo do dia" else "Horas a mais", formatMinutes(day.balanceMinutes, signed = true))
                     }
                     if (day.isWorkDay) HeroStat("Saída prevista", day.predictedExit?.hhmm() ?: settings.exitTime.hhmm())
-                    HeroStat("Almoço", day.lunchMinutesTaken?.let { "${it} min" } ?: "${settings.lunchMinutes} min")
+                    HeroStat("Almoço", app.pontocerto.ui.components.durationLabel((day.lunchMinutesTaken ?: settings.lunchMinutes.toLong()).toInt()))
                 }
             }
             NextPunchBanner(state, now)

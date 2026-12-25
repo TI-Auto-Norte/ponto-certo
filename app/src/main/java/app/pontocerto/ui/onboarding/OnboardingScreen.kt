@@ -332,6 +332,8 @@ private fun TestStep(test: ConnectionTest?, testing: Boolean, retry: () -> Unit)
 private fun WorkdayStep(s: Settings, up: ((Settings) -> Settings) -> Unit) {
     StepTitle("Sua jornada", "Usada para os lembretes, a saída prevista e o saldo de horas.")
     var edit by remember { mutableStateOf<Triple<String, LocalTime, (LocalTime) -> Unit>?>(null) }
+    var lunchEdit by remember { mutableStateOf(false) }
+    if (lunchEdit) app.pontocerto.ui.components.LunchDurationDialog(s.lunchMinutes, { m -> up { it.copy(lunchMinutes = m) } }) { lunchEdit = false }
     edit?.let { (t, v, set) -> TimePickerDialog(t, v, set) { edit = null } }
     SurfaceCard(Modifier.fillMaxWidth()) {
         Text("Dias de trabalho", style = MaterialTheme.typography.titleMedium)
@@ -351,22 +353,14 @@ private fun WorkdayStep(s: Settings, up: ((Settings) -> Settings) -> Unit) {
         Spacer(Modifier.height(16.dp))
         TimeLine("Entrada", s.entryTime) { edit = Triple("Entrada", s.entryTime) { t -> up { it.copy(entryTime = t) } } }
         TimeLine("Saída para o almoço", s.lunchStart) { edit = Triple("Saída para o almoço", s.lunchStart) { t -> up { it.copy(lunchStart = t) } } }
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Tempo de almoço", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            listOf(60, 75, 90, 120).forEach { m ->
-                val sel = s.lunchMinutes == m
-                Surface(
-                    onClick = { up { it.copy(lunchMinutes = m) } }, shape = RoundedCornerShape(10.dp),
-                    color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.padding(start = 6.dp),
-                ) {
-                    Text(
-                        if (m % 60 == 0) "${m / 60}h" else "${m / 60}h${m % 60}",
-                        color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
-                }
+        Text("Tempo de almoço", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 4.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val presets = listOf(60, 75, 90, 120)
+            val custom = s.lunchMinutes !in presets
+            presets.forEach { m ->
+                Chip(app.pontocerto.ui.components.durationLabel(m), s.lunchMinutes == m) { up { it.copy(lunchMinutes = m) } }
             }
+            Chip(if (custom) app.pontocerto.ui.components.durationLabel(s.lunchMinutes) else "Outro", custom) { lunchEdit = true }
         }
         TimeLine("Saída", s.exitTime) { edit = Triple("Saída", s.exitTime) { t -> up { it.copy(exitTime = t) } } }
         Spacer(Modifier.height(12.dp))
@@ -388,6 +382,20 @@ private fun WorkdayStep(s: Settings, up: ((Settings) -> Settings) -> Unit) {
         if (s.workDays.isNotEmpty() && kotlin.math.abs(s.weeklyHours - weekly) > 0.01) {
             TextButton(onClick = { up { it.copy(weeklyHours = weekly) } }) { Text("Usar ${fmt(weekly)}h") }
         }
+    }
+}
+
+@Composable
+private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick, shape = RoundedCornerShape(10.dp),
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Text(
+            text,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        )
     }
 }
 
