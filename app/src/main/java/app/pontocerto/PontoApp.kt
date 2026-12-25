@@ -35,6 +35,20 @@ class PontoApp : Application() {
                 .debounce(500)
                 .collect { scheduler.rescheduleAll() }
         }
+        // Tema/aparência: só redesenha os widgets (não precisa reagendar nada).
+        appScope.launch {
+            settingsStore.settings
+                .map { Triple(it.themeId, it.themeMode, it.layoutStyle) }
+                .distinctUntilChanged()
+                .debounce(500)
+                .collect { app.pontocerto.widget.PontoWidgets.updateAll(this@PontoApp) }
+        }
+        // Quem já tinha widget na tela antes desta versão também ganha a atualização periódica.
+        appScope.launch {
+            if (runCatching { app.pontocerto.widget.PontoWidgets.hasAny(this@PontoApp) }.getOrDefault(false)) {
+                app.pontocerto.widget.WidgetRefreshWorker.schedule(this@PontoApp)
+            }
+        }
     }
 
     companion object {

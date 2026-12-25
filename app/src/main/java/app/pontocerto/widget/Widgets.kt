@@ -27,7 +27,15 @@ import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.updateAll
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.state.updateAppWidgetState
+import androidx.glance.currentState
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -63,9 +71,23 @@ import java.util.Locale
 class SmallWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val data = WidgetData.load(context)
-        provideContent { SmallContent(data) }
+        val initial = WidgetData.load(context)
+        provideContent { SmallContent(freshData(context, initial)) }
     }
+}
+
+/**
+ * Dados do widget recarregados a cada pedido de atualização. O Glance mantém a sessão aberta
+ * por um tempo depois de cada uso; sem isto, um update nesse intervalo redesenharia com os
+ * dados antigos. [PontoWidgets.updateAll] grava um carimbo no estado do widget, e a mudança
+ * do carimbo recarrega os dados.
+ */
+@Composable
+private fun freshData(context: Context, initial: WidgetData): WidgetData {
+    val stamp = currentState(PontoWidgets.STAMP) ?: 0L
+    var data by remember { mutableStateOf(initial) }
+    LaunchedEffect(stamp) { if (stamp != 0L) data = WidgetData.load(context) }
+    return data
 }
 
 class DayWidget : GlanceAppWidget() {
@@ -74,16 +96,18 @@ class DayWidget : GlanceAppWidget() {
         val data = WidgetData.load(context)
         // Sempre o layout completo: ele se adapta ao tamanho (nunca troca pelo pequeno, já que
         // alguns launchers informam tamanhos diferentes a cada atualização).
-        provideContent { DayContent(data) }
+        provideContent { DayContent(freshData(context, data)) }
     }
 }
 
 class SmallWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = SmallWidget()
+    override fun onEnabled(context: Context) { super.onEnabled(context); WidgetRefreshWorker.schedule(context) }
 }
 
 class DayWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = DayWidget()
+    override fun onEnabled(context: Context) { super.onEnabled(context); WidgetRefreshWorker.schedule(context) }
 }
 
 /** Botão "Atualizar": busca o comprovante no e-mail em segundo plano. */
@@ -94,9 +118,48 @@ class RefreshAction : ActionCallback {
 }
 
 object PontoWidgets {
+    val STAMP = longPreferencesKey("stamp")
+
+    /** Redesenha todos os widgets com dados recarregados do banco. */
     suspend fun updateAll(context: Context) {
-        runCatching { SmallWidget().updateAll(context) }
-        runCatching { DayWidget().updateAll(context) }
+        val manager = GlanceAppWidgetManager(context)
+        val stamp = System.currentTimeMillis()
+        listOf(SmallWidget(), DayWidget()).forEach { widget ->
+            runCatching {
+                manager.getGlanceIds(widget.javaClass).forEach { id ->
+                    updateAppWidgetState(context, id) { it[STAMP] = stamp }
+                    widget.update(context, id)
+                }
+            }
+        }
+    }
+
+    suspend fun hasAny(context: Context): Boolean {
+        val manager = GlanceAppWidgetManager(context)
+        return manager.getGlanceIds(SmallWidget::class.java).isNotEmpty() ||
+            manager.getGlanceIds(DayWidget::class.java).isNotEmpty()
+    }
+}
+
+/** Atualização periódica (a cada 15 min, o mínimo do Android) enquanto houver widget na tela. */
+class WidgetRefreshWorker(context: Context, params: androidx.work.WorkerParameters) :
+    androidx.work.CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        if (!PontoWidgets.hasAny(applicationContext)) {
+            androidx.work.WorkManager.getInstance(applicationContext).cancelUniqueWork(NAME)
+            return Result.success()
+        }
+        PontoWidgets.updateAll(applicationContext)
+        return Result.success()
+    }
+
+    companion object {
+        private const val NAME = "widget-refresh"
+        fun schedule(context: Context) {
+            val req = androidx.work.PeriodicWorkRequestBuilder<WidgetRefreshWorker>(15, java.util.concurrent.TimeUnit.MINUTES).build()
+            androidx.work.WorkManager.getInstance(context)
+                .enqueueUniquePeriodicWork(NAME, androidx.work.ExistingPeriodicWorkPolicy.KEEP, req)
+        }
     }
 }
 
