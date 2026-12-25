@@ -58,5 +58,10 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "PontoCerto-$V.apk" --clobber
           else
-            gh release create "$TAG" "PontoCerto-$V.apk" --title "Ponto Certo $V" --generate-notes --target "$GITHUB_SHA"
+            # Cria a tag com git (a API de releases recusava criar a tag pelo token da ação).
+            if ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+              git tag "$TAG" "$GITHUB_SHA"
+              git push origin "refs/tags/$TAG"
+            fi
+            gh release create "$TAG" "PontoCerto-$V.apk" --title "Ponto Certo $V" --generate-notes --verify-tag
           fi
