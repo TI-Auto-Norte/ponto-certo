@@ -70,7 +70,7 @@ class ReminderScheduler(private val context: Context) {
         }
         if (!scheduledSomething) {
             // Agenda a entrada do próximo dia útil.
-            (1L..90L).asSequence().map { today.plusDays(it) }.firstOrNull { s.isWorkDay(it) }?.let { d ->
+            (1L..400L).asSequence().map { today.plusDays(it) }.firstOrNull { s.isWorkDay(it) }?.let { d ->
                 scheduleSlot(s, Slot.ENTRADA, d.atTime(s.entryTime), now)
             }
         }

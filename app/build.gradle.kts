@@ -10,12 +10,12 @@ plugins {
 
 android {
     namespace = "app.pontocerto"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.pontocerto"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         // Versão vem da tag publicada (v1.2.3) no GitHub Actions; localmente, 1.0.0.
         val ver = (System.getenv("VERSION_NAME") ?: "1.0.0").removePrefix("v")
         val (maj, min, pat) = (ver.split(".").mapNotNull { it.toIntOrNull() } + listOf(0, 0, 0)).take(3)
@@ -51,7 +51,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
     packaging {
         resources {
@@ -84,9 +83,9 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.core:core-splashscreen:1.0.1")
 
-    implementation("androidx.room:room-runtime:2.6.1")
-    implementation("androidx.room:room-ktx:2.6.1")
-    ksp("androidx.room:room-compiler:2.6.1")
+    implementation("androidx.room:room-runtime:2.7.2")
+    implementation("androidx.room:room-ktx:2.7.2")
+    ksp("androidx.room:room-compiler:2.7.2")
 
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
@@ -105,4 +104,8 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }

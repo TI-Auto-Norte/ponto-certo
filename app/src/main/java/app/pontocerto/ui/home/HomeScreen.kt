@@ -92,6 +92,7 @@ data class HomeActions(
     val delete: (Punch) -> Unit,
     val openSettings: () -> Unit,
     val toggleDayOff: () -> Unit = {},
+    val endVacation: () -> Unit = {},
 )
 
 @Composable
@@ -125,7 +126,17 @@ fun HomeScreen(
     ) {
         full { Header(settings, now, syncing, actions.refresh) }
         warnings.forEach { w -> full { WarningCard(w) } }
-        if (state.day.isDayOff) full {
+        val vacation = state.day.vacation
+        if (vacation != null) full {
+            val f = java.time.format.DateTimeFormatter.ofPattern("EEEE, dd/MM", java.util.Locale("pt", "BR"))
+            WarningCard(
+                Warning(
+                    "Você está de férias até ${vacation.end.format(f)}",
+                    "Sem lembretes nem alertas durante as férias, e os dias não contam horas negativas. Boas férias!",
+                    "Voltei antes", actions.endVacation,
+                )
+            )
+        } else if (state.day.isDayOff) full {
             WarningCard(
                 Warning(
                     "Hoje está marcado como folga",
@@ -300,7 +311,7 @@ private fun HeroCard(settings: Settings, state: TodayState, now: LocalDateTime) 
                             color = LocalExtra.current.heroContent,
                         )
                         Text(
-                            if (day.isWorkDay) "de ${formatMinutes(day.targetMinutes)}" else "folga",
+                            if (day.isWorkDay) "de ${formatMinutes(day.targetMinutes)}" else if (day.vacation != null) "férias" else "folga",
                             style = MaterialTheme.typography.labelMedium, color = LocalExtra.current.heroContent.copy(alpha = 0.8f),
                         )
                         if (day.isOpen) LiveDot()

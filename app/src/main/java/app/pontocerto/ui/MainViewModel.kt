@@ -150,6 +150,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         s.copy(daysOff = if (date in s.daysOff) s.daysOff - date else s.daysOff + date)
     }
 
+    /** Encerra as férias que incluem [date]: o último dia passa a ser a véspera. */
+    fun endVacation(date: LocalDate) = update { s ->
+        s.copy(vacations = s.vacations.mapNotNull { v ->
+            when {
+                date !in v -> v
+                !v.start.isBefore(date) -> null
+                else -> v.copy(end = date.minusDays(1))
+            }
+        })
+    }
+
     fun update(transform: (Settings) -> Settings) = viewModelScope.launch {
         app.settingsStore.update(transform)
     }

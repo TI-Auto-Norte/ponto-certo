@@ -99,6 +99,15 @@ class ScreensTest {
     @Test fun settings_folgas() = settingsShot(
         settings.copy(themeId = "autonorte", themeMode = ThemeMode.LIGHT, daysOff = setOf(date.plusDays(7), date.plusDays(8), date.plusDays(14)))
     )
+    @Test fun settings_ferias() = settingsShot(
+        settings.copy(
+            themeId = "autonorte", themeMode = ThemeMode.LIGHT,
+            vacations = listOf(app.pontocerto.data.Vacation(date.minusDays(3), date.plusDays(11)), app.pontocerto.data.Vacation(date.plusDays(200), date.plusDays(209))),
+        )
+    )
+    @Test fun home_ferias() = home(
+        settings.copy(themeId = "autonorte", themeMode = ThemeMode.LIGHT, vacations = listOf(app.pontocerto.data.Vacation(date.minusDays(3), date.plusDays(11))))
+    )
     @Test fun home_folga() = home(settings.copy(themeId = "autonorte", themeMode = ThemeMode.LIGHT, daysOff = setOf(date)))
 
     @Test fun settings_grafite() = settingsShot(settings.copy(themeId = "grafite", themeMode = ThemeMode.DARK))

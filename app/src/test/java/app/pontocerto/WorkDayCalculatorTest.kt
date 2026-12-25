@@ -62,3 +62,36 @@ class DayOffTest {
         org.junit.Assert.assertFalse(s.isWorkDay(date.plusDays(2)))  // sábado (fora dos dias de trabalho)
     }
 }
+
+class VacationTest {
+    private val start = LocalDate.of(2027, 1, 4) // segunda
+    private val end = LocalDate.of(2027, 1, 22)  // sexta
+    private val v = app.pontocerto.data.Vacation(start, end)
+    private val s = Settings(vacations = listOf(v))
+
+    @Test fun diasDentroDasFeriasNaoSaoDeTrabalho() {
+        org.junit.Assert.assertFalse(s.isWorkDay(start))
+        org.junit.Assert.assertFalse(s.isWorkDay(end))
+        org.junit.Assert.assertFalse(s.isWorkDay(start.plusDays(9)))
+        org.junit.Assert.assertTrue(s.isWorkDay(start.minusDays(4))) // quinta antes
+        org.junit.Assert.assertTrue(s.isWorkDay(end.plusDays(3)))    // segunda depois
+        assertEquals(19, v.days)
+    }
+
+    @Test fun diaDeFeriasSemSaldoNegativo() {
+        val d = WorkDayCalculator.compute(s, start.plusDays(1), emptyList(), start.plusDays(1).atTime(18, 0))
+        org.junit.Assert.assertTrue(d.isDayOff)
+        assertEquals(v, d.vacation)
+        assertEquals(0L, d.balanceMinutes)
+        assertEquals(app.pontocerto.domain.Mood.HAPPY, d.mood(start.plusDays(1).atTime(18, 0)).mood)
+    }
+
+    @Test fun salvaELeOsPeriodos() {
+        val list = listOf(app.pontocerto.data.Vacation(LocalDate.of(2027, 7, 1), LocalDate.of(2027, 7, 10)), v)
+        val text = app.pontocerto.data.Vacation.encode(list)
+        assertEquals("2027-01-04..2027-01-22;2027-07-01..2027-07-10", text)
+        assertEquals(list.sortedBy { it.start }, app.pontocerto.data.Vacation.decode(text))
+        assertEquals(emptyList<app.pontocerto.data.Vacation>(), app.pontocerto.data.Vacation.decode(""))
+        assertEquals(emptyList<app.pontocerto.data.Vacation>(), app.pontocerto.data.Vacation.decode("lixo;2027-13-01..x"))
+    }
+}

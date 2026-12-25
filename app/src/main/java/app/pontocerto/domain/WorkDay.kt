@@ -57,6 +57,8 @@ data class WorkDay(
     val lunchMinutesTaken: Long?,
     /** Marcado pelo usuário como folga/feriado/férias. */
     val isDayOff: Boolean = false,
+    /** Férias que incluem este dia (também conta como [isDayOff]). */
+    val vacation: app.pontocerto.data.Vacation? = null,
 ) {
     val balanceMinutes: Long get() = workedMinutes - targetMinutes
     val progress: Float get() = if (targetMinutes <= 0) 0f else (workedMinutes.toFloat() / targetMinutes).coerceIn(0f, 1.5f)
@@ -141,7 +143,8 @@ object WorkDayCalculator {
             isOpen = open,
             predictedExit = predicted,
             lunchMinutesTaken = lunch,
-            isDayOff = date in settings.daysOff,
+            isDayOff = date in settings.daysOff || settings.vacationOn(date) != null,
+            vacation = settings.vacationOn(date),
         )
     }
 

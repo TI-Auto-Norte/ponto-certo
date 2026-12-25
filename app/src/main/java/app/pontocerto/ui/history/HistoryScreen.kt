@@ -211,7 +211,7 @@ private fun DayCard(day: WorkDay, onDelete: (Punch) -> Unit, onAdd: () -> Unit, 
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (day.punches.isEmpty()) (if (day.isWorkDay) "Sem batidas" else if (day.isDayOff) "Folga marcada" else "Folga")
+                    if (day.punches.isEmpty()) (if (day.isWorkDay) "Sem batidas" else if (day.vacation != null) "Férias" else if (day.isDayOff) "Folga marcada" else "Folga")
                     else day.punches.joinToString("  ") { it.timestamp.toLocalDateTime().hhmm() },
                     style = MaterialTheme.typography.bodyMedium.merge(Tabular), maxLines = 1,
                 )
@@ -240,7 +240,7 @@ private fun DayCard(day: WorkDay, onDelete: (Punch) -> Unit, onAdd: () -> Unit, 
                     Spacer(Modifier.width(6.dp))
                     Text("Lançar batida neste dia")
                 }
-                TextButton(onClick = onToggleDayOff) {
+                if (day.vacation == null) TextButton(onClick = onToggleDayOff) {
                     Icon(Icons.Outlined.BeachAccess, null)
                     Spacer(Modifier.width(6.dp))
                     Text(if (day.isDayOff) "Desmarcar folga" else "Marcar como folga")

@@ -58,8 +58,10 @@ data class Settings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val layoutStyle: LayoutStyle = LayoutStyle.HERO,
 
-    /** Folgas, feriados e férias marcados pelo usuário: sem lembretes e sem horas negativas. */
+    /** Folgas e feriados marcados pelo usuário: sem lembretes e sem horas negativas. */
     val daysOff: Set<java.time.LocalDate> = emptySet(),
+    /** Períodos de férias: valem como folga em todos os dias do período. */
+    val vacations: List<Vacation> = emptyList(),
 
     // Estado
     val lastSyncAt: Long = 0L,
@@ -81,5 +83,28 @@ data class Settings(
     val isMailConfigured: Boolean get() = email.isNotBlank()
 
     /** Dia de trabalho: está nos dias da semana configurados e não foi marcado como folga. */
-    fun isWorkDay(date: java.time.LocalDate): Boolean = date.dayOfWeek in workDays && date !in daysOff
+    fun isWorkDay(date: java.time.LocalDate): Boolean =
+        date.dayOfWeek in workDays && date !in daysOff && vacationOn(date) == null
+
+    /** Férias que incluem [date], se houver. */
+    fun vacationOn(date: java.time.LocalDate): Vacation? = vacations.firstOrNull { date in it }
+}
+
+/** Período de férias, com as duas datas incluídas. */
+data class Vacation(val start: java.time.LocalDate, val end: java.time.LocalDate) {
+    operator fun contains(date: java.time.LocalDate) = !date.isBefore(start) && !date.isAfter(end)
+    val days: Int get() = (java.time.temporal.ChronoUnit.DAYS.between(start, end) + 1).toInt()
+
+    companion object {
+        /** Formato salvo: "2027-01-05..2027-01-20;2027-07-01..2027-07-10". */
+        fun encode(list: List<Vacation>) = list.sortedBy { it.start }.joinToString(";") { "${it.start}..${it.end}" }
+
+        fun decode(text: String?): List<Vacation> = text.orEmpty().split(';').mapNotNull { part ->
+            val (a, b) = part.split("..").takeIf { it.size == 2 } ?: return@mapNotNull null
+            runCatching {
+                val s = java.time.LocalDate.parse(a.trim()); val e = java.time.LocalDate.parse(b.trim())
+                if (e.isBefore(s)) Vacation(e, s) else Vacation(s, e)
+            }.getOrNull()
+        }
+    }
 }

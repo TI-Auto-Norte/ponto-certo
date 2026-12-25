@@ -233,6 +233,7 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
                                     delete = vm::delete,
                                     openSettings = { go(Dest.SETTINGS) },
                                     toggleDayOff = { vm.toggleDayOff(java.time.LocalDate.now()) },
+                                    endVacation = { vm.endVacation(java.time.LocalDate.now()) },
                                 ),
                             )
                         }

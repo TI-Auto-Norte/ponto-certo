@@ -216,6 +216,7 @@ private fun moodColor(data: WidgetData): Color = when (data.mood.mood) {
 private fun moodLabel(data: WidgetData): String {
     val d = data.day
     return when {
+        d.vacation != null -> "Férias"
         !d.isWorkDay -> "Folga"
         d.nextSlot == null -> "Dia completo"
         data.mood.mood == Mood.HAPPY -> "Em dia"
@@ -229,6 +230,7 @@ private fun headline(data: WidgetData): String {
     val d = data.day
     val next = d.nextSlot
     return when {
+        d.vacation != null -> "Férias até ${d.vacation.end.dayOfMonth.toString().padStart(2, '0')}/${d.vacation.end.monthValue.toString().padStart(2, '0')}"
         !d.isWorkDay -> "Folga hoje"
         next == null -> "Dia completo ✓"
         else -> "${next.slot.label} · ${(data.expected[next.slot] ?: next.expected).hhmm()}"

@@ -203,6 +203,7 @@ fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
 
         // ------------------------------------------------------------------ Folgas
         item { DaysOffSection(s, up) }
+        item { VacationSection(s, up) }
 
         // ------------------------------------------------------------------ E-mail
         item {
@@ -764,7 +765,10 @@ private fun DiagnoseDialog(run: suspend () -> List<String>, onDismiss: () -> Uni
 @Composable
 private fun DaysOffSection(s: Settings, up: ((Settings) -> Settings) -> Unit) {
     var picking by remember { mutableStateOf(false) }
-    if (picking) DaysOffPicker(onDismiss = { picking = false }) { days -> up { it.copy(daysOff = it.daysOff + days) } }
+    if (picking) DaysOffPicker("Folga ou feriado", onDismiss = { picking = false }) { start, end ->
+        val days = generateSequence(start) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }.take(366).toSet()
+        up { it.copy(daysOff = it.daysOff + days) }
+    }
     val today = java.time.LocalDate.now()
     val upcoming = s.daysOff.filter { !it.isBefore(today) }.sorted()
     val fmt = remember { java.time.format.DateTimeFormatter.ofPattern("EEE dd/MM", java.util.Locale("pt", "BR")) }
@@ -792,15 +796,91 @@ private fun DaysOffSection(s: Settings, up: ((Settings) -> Settings) -> Unit) {
         androidx.compose.material3.OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
             Icon(androidx.compose.material.icons.Icons.Outlined.BeachAccess, null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Adicionar folga, feriado ou férias")
+            Text("Adicionar folga ou feriado")
         }
         Hint("Toque numa data para marcar um dia, ou em duas para um período. Dias passados podem ser marcados no Histórico.")
     }
 }
 
+@Composable
+private fun VacationSection(s: Settings, up: ((Settings) -> Settings) -> Unit) {
+    var picking by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<app.pontocerto.data.Vacation?>(null) }
+    if (picking) DaysOffPicker("Período de férias", onDismiss = { picking = false }) { start, end ->
+        up { st ->
+            // Junta com férias que se sobrepõem ou encostam no novo período.
+            val (touch, rest) = st.vacations.partition { !it.end.isBefore(start.minusDays(1)) && !it.start.isAfter(end.plusDays(1)) }
+            val merged = app.pontocerto.data.Vacation(
+                (touch.map { it.start } + start).min(),
+                (touch.map { it.end } + end).max(),
+            )
+            st.copy(vacations = (rest + merged).sortedBy { it.start })
+        }
+    }
+    removing?.let { v ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text("Remover férias?") },
+            text = { Text("${vacationLabel(v)}. Os lembretes voltam a tocar nesses dias.") },
+            confirmButton = { TextButton(onClick = { up { it.copy(vacations = it.vacations - v) }; removing = null }) { Text("Remover") } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancelar") } },
+        )
+    }
+    val today = java.time.LocalDate.now()
+    val upcoming = s.vacations.filter { !it.end.isBefore(today) }.sortedBy { it.start }
+    Section("Férias") {
+        Text(
+            "Marque o período inteiro de uma vez: durante as férias o app não toca lembretes nem alertas, e os dias não contam horas negativas.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(10.dp))
+        if (upcoming.isEmpty()) {
+            Hint("Nenhuma férias marcada.")
+        } else {
+            upcoming.forEach { v ->
+                val now = today in v
+                androidx.compose.material3.Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (now) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                ) {
+                    Row(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(androidx.compose.material.icons.Icons.Outlined.BeachAccess, null, Modifier.size(20.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(vacationLabel(v), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                if (now) "Em andamento · ${v.days} dias" else "${v.days} dias",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = { removing = v }) {
+                            Icon(androidx.compose.material.icons.Icons.Outlined.Close, "Remover férias")
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        androidx.compose.material3.OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
+            Icon(androidx.compose.material.icons.Icons.Outlined.BeachAccess, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Marcar férias")
+        }
+        Hint("Toque no primeiro e no último dia das férias.")
+    }
+}
+
+private fun vacationLabel(v: app.pontocerto.data.Vacation): String {
+    val f = java.time.format.DateTimeFormatter.ofPattern("dd/MM", java.util.Locale("pt", "BR"))
+    val y = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy", java.util.Locale("pt", "BR"))
+    val sameYear = v.start.year == v.end.year && v.start.year == java.time.LocalDate.now().year
+    return if (sameYear) "${v.start.format(f)} a ${v.end.format(f)}" else "${v.start.format(y)} a ${v.end.format(y)}"
+}
+
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun DaysOffPicker(onDismiss: () -> Unit, onConfirm: (Set<java.time.LocalDate>) -> Unit) {
+private fun DaysOffPicker(title: String, onDismiss: () -> Unit, onConfirm: (java.time.LocalDate, java.time.LocalDate) -> Unit) {
     val state = androidx.compose.material3.rememberDateRangePickerState()
     fun toDate(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneOffset.UTC).toLocalDate()
     androidx.compose.material3.DatePickerDialog(
@@ -811,8 +891,7 @@ private fun DaysOffPicker(onDismiss: () -> Unit, onConfirm: (Set<java.time.Local
                 onClick = {
                     val start = toDate(state.selectedStartDateMillis!!)
                     val end = state.selectedEndDateMillis?.let(::toDate) ?: start
-                    val days = generateSequence(start) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }.take(366).toSet()
-                    onConfirm(days)
+                    onConfirm(start, end)
                     onDismiss()
                 },
             ) { Text("Marcar") }
@@ -822,7 +901,7 @@ private fun DaysOffPicker(onDismiss: () -> Unit, onConfirm: (Set<java.time.Local
         androidx.compose.material3.DateRangePicker(
             state = state,
             modifier = Modifier.heightIn(max = 520.dp),
-            title = { Text("Folga, feriado ou férias", Modifier.padding(start = 24.dp, top = 16.dp)) },
+            title = { Text(title, Modifier.padding(start = 24.dp, top = 16.dp)) },
         )
     }
 }
