@@ -116,10 +116,14 @@ O app lê comprovantes de ponto que chegam por e-mail. Para testar:
 2. Toque em Começar. No passo "Seu e-mail", informe o e-mail e cole a senha de app acima.
 3. No passo "Testar o e-mail", escolha 30 dias e toque em Testar. Aparecem os comprovantes de exemplo.
 4. Continue até o fim. A tela inicial mostra as batidas encontradas e as horas do dia.
+Observação: os comprovantes da conta de teste foram encaminhados, então o remetente não é o do sistema de ponto. Se o teste mostrar 0 comprovantes, vá em Ajustes > Conta de e-mail, apague o campo "Remetente contém" e toque em Testar leitor ou Buscar hoje.
 O app não registra ponto. Ele só lê os e-mails de comprovante e mostra lembretes.
 ```
 
 > **Crie uma conta Gmail só para isso** (não use a sua). Ative a verificação em 2 etapas, gere uma senha de app e encaminhe para ela 3 ou 4 comprovantes de ponto recentes. Sem isso o revisor não vê nada funcionando e o app pode ser recusado.
+>
+> - E-mail encaminhado chega com **você** como remetente, não a Carol, por isso o filtro padrão "carol" não o encontra. A observação nas instruções acima explica ao revisor como apagar esse filtro.
+> - O teste procura no máximo 30 dias. **Encaminhe comprovantes novos antes de cada envio para revisão**, para que estejam dentro do período quando o revisor testar.
 
 ### Anúncios
 **Não, meu app não contém anúncios.**
