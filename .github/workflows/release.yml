@@ -50,18 +50,28 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "PontoCerto-$V.apk"
           echo "V=$V" >> "$GITHUB_ENV"
 
+      - name: Gerar AAB (Play Store)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          # Versão da loja: sem o aviso de "nova versão" do GitHub (a Play proíbe atualizar por fora).
+          ./gradlew bundleRelease -Pstore=play
+          cp app/build/outputs/bundle/release/app-release.aab "PontoCerto-$V-playstore.aab"
+
       - name: Publicar no GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v$V"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "PontoCerto-$V.apk" --clobber
+            gh release upload "$TAG" "PontoCerto-$V.apk" "PontoCerto-$V-playstore.aab" --clobber
           else
             # Cria a tag com git (a API de releases recusava criar a tag pelo token da ação).
             if ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
               git tag "$TAG" "$GITHUB_SHA"
               git push origin "refs/tags/$TAG"
             fi
-            gh release create "$TAG" "PontoCerto-$V.apk" --title "Ponto Certo $V" --generate-notes --verify-tag
+            gh release create "$TAG" "PontoCerto-$V.apk" "PontoCerto-$V-playstore.aab" --title "Ponto Certo $V" --generate-notes --verify-tag
           fi

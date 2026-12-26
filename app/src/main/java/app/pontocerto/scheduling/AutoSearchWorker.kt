@@ -68,18 +68,10 @@ class AutoSearchWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 text,
             )
         }
-        if (result.consent != null) {
-            Notifications.show(
-                applicationContext, Notifications.ID_CONSENT, Notifications.CH_ALERT,
-                "Autorize o acesso ao Gmail",
-                "Abra o Ponto Certo e toque em Atualizar para conceder acesso à leitura dos comprovantes.",
-            )
-        }
-
         app.scheduler.rescheduleAll()
 
         // Continua buscando enquanto houver batida pendente dentro da janela.
-        if (s.autoSearchEnabled && result.consent == null) {
+        if (s.autoSearchEnabled) {
             val now = LocalDateTime.now()
             val today = now.toLocalDate()
             val punches = app.repository.day(today)

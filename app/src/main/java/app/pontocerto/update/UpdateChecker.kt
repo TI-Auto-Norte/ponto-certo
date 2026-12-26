@@ -21,7 +21,11 @@ object UpdateChecker {
 
     private val http = OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build()
 
+    /** Instalado pela Play Store: atualizações vêm só pela loja. */
+    val enabled: Boolean get() = BuildConfig.STORE != "play"
+
     suspend fun check(current: String = BuildConfig.VERSION_NAME): Release? = withContext(Dispatchers.IO) {
+        if (!enabled) return@withContext null
         runCatching {
             val req = Request.Builder()
                 .url("https://api.github.com/repos/$REPO/releases/latest")

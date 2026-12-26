@@ -21,6 +21,10 @@ android {
         val (maj, min, pat) = (ver.split(".").mapNotNull { it.toIntOrNull() } + listOf(0, 0, 0)).take(3)
         versionName = ver
         versionCode = maj * 10000 + min * 100 + pat
+        // Onde o app é distribuído: "github" (APK com aviso de versão nova) ou "play" (-Pstore=play;
+        // a Play Store proíbe o app de se atualizar por fora dela).
+        val store = (project.findProperty("store") as String?) ?: "github"
+        buildConfigField("String", "STORE", "\"$store\"")
     }
 
     // Chave definitiva: keystore.properties (local, fora do git) ou variáveis de ambiente (CI).
@@ -94,8 +98,6 @@ dependencies {
     implementation("androidx.glance:glance-material3:1.1.1")
 
     // Gmail via OAuth (API REST) e via IMAP (senha de app)
-    implementation("com.google.android.gms:play-services-auth:21.3.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.sun.mail:android-mail:1.6.7")
     implementation("com.sun.mail:android-activation:1.6.7")

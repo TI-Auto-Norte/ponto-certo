@@ -169,13 +169,13 @@ class ScreensTest {
 
     private fun settingsShotWith(s: Settings, health: List<app.pontocerto.health.HealthItem>) {
         paparazzi.snapshot {
-            Themed(s) { SettingsScreen(s, false, SettingsActions({}, { "" }, {}, {}, {}, {}, { listOf("INBOX") }, { emptyList() }, health = health)) }
+            Themed(s) { SettingsScreen(s, false, SettingsActions({}, { "" }, {}, {}, {}, { listOf("INBOX") }, { emptyList() }, health = health)) }
         }
     }
 
     private fun settingsShot(s: Settings) {
         paparazzi.snapshot {
-            Themed(s) { SettingsScreen(s, false, SettingsActions({}, { "" }, {}, {}, {}, {}, { listOf("INBOX") }, { emptyList() })) }
+            Themed(s) { SettingsScreen(s, false, SettingsActions({}, { "" }, {}, {}, {}, { listOf("INBOX") }, { emptyList() })) }
         }
     }
 

@@ -21,3 +21,6 @@
 -keep class * extends androidx.glance.appwidget.GlanceAppWidget { *; }
 -keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver { *; }
 -keep class * implements androidx.glance.appwidget.action.ActionCallback { *; }
+
+# Anotações só de compilação usadas pelo Tink (security-crypto); antes vinham com o play-services.
+-dontwarn com.google.errorprone.annotations.**

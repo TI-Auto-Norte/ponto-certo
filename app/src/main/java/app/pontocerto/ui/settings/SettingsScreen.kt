@@ -119,7 +119,6 @@ data class SettingsActions(
     val update: ((Settings) -> Settings) -> Unit,
     val imapPassword: () -> String,
     val setImapPassword: (String) -> Unit,
-    val connectGoogle: () -> Unit,
     val syncNow: (Int) -> Unit,
     val requestNotifications: () -> Unit,
     val listFolders: suspend () -> List<String>?,
@@ -218,30 +217,12 @@ fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
         // ------------------------------------------------------------------ E-mail
         item {
             Section("Conta de e-mail") {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    MailProvider.entries.forEachIndexed { i, p ->
-                        SegmentedButton(
-                            selected = s.provider == p,
-                            onClick = { up { it.copy(provider = p) } },
-                            shape = SegmentedButtonDefaults.itemShape(i, MailProvider.entries.size),
-                        ) { Text(if (p == MailProvider.GOOGLE) "Google" else "IMAP", maxLines = 1) }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
                 LocalTextField("E-mail", s.email, KeyboardType.Email) { v -> up { it.copy(email = v) } }
-                if (s.provider == MailProvider.GOOGLE) {
-                    Spacer(Modifier.height(10.dp))
-                    Button(onClick = actions.connectGoogle, modifier = Modifier.fillMaxWidth(), enabled = s.email.isNotBlank()) {
-                        Text("Conectar e autorizar Gmail")
-                    }
-                    Hint("Acesso somente leitura (gmail.readonly). Requer o Client ID OAuth configurado — veja o README.")
-                } else {
-                    Spacer(Modifier.height(10.dp))
-                    LocalTextField("Servidor IMAP", s.imapHost) { v -> up { it.copy(imapHost = v) } }
-                    Spacer(Modifier.height(10.dp))
-                    PasswordField(actions.imapPassword(), actions.setImapPassword)
-                    Hint("No Gmail: ative a verificação em 2 etapas e gere uma senha de app em myaccount.google.com/apppasswords. A senha fica criptografada no aparelho.")
-                }
+                Spacer(Modifier.height(10.dp))
+                LocalTextField("Servidor IMAP", s.imapHost) { v -> up { it.copy(imapHost = v) } }
+                Spacer(Modifier.height(10.dp))
+                PasswordField(actions.imapPassword(), actions.setImapPassword)
+                Hint("No Gmail: ative a verificação em 2 etapas e gere uma senha de app em myaccount.google.com/apppasswords. A senha fica criptografada no aparelho.")
                 Divider()
                 FolderPicker(s, actions.listFolders) { v -> up { it.copy(mailFolder = v) } }
                 Divider()
@@ -411,9 +392,12 @@ fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             Section("Sobre") {
                 Text("Ponto Certo ${app.pontocerto.BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall)
-                Hint("O app avisa na tela inicial quando houver uma versão nova. Atualizar por cima mantém suas batidas e ajustes.")
+                Hint(
+                    if (app.pontocerto.update.UpdateChecker.enabled) "O app avisa na tela inicial quando houver uma versão nova. Atualizar por cima mantém suas batidas e ajustes."
+                    else "As atualizações chegam pela Play Store."
+                )
                 Spacer(Modifier.height(8.dp))
-                androidx.compose.material3.OutlinedButton(onClick = {
+                if (app.pontocerto.update.UpdateChecker.enabled) androidx.compose.material3.OutlinedButton(onClick = {
                     runCatching {
                         ctx.startActivity(
                             android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(app.pontocerto.update.UpdateChecker.RELEASES_PAGE))
@@ -423,6 +407,15 @@ fun SettingsScreen(s: Settings, wide: Boolean, actions: SettingsActions) {
                 }) { Text("Ver versões publicadas") }
                 Spacer(Modifier.height(4.dp))
                 androidx.compose.material3.OutlinedButton(onClick = actions.openWizard) { Text("Refazer o assistente de configuração") }
+                Spacer(Modifier.height(4.dp))
+                androidx.compose.material3.TextButton(onClick = {
+                    runCatching {
+                        ctx.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(PRIVACY_URL))
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }) { Text("Política de privacidade") }
             }
         }
     }
@@ -601,14 +594,13 @@ private fun FolderPicker(s: Settings, list: suspend () -> List<String>?, onChang
     var local by remember(version) { mutableStateOf(s.mailFolder) }
     var loading by remember { mutableStateOf(false) }
     var folders by remember { mutableStateOf<List<String>?>(null) }
-    val google = s.provider == MailProvider.GOOGLE
 
     Text("Onde procurar", style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(8.dp))
     OutlinedTextField(
         value = local,
         onValueChange = { local = it; onChange(it) },
-        label = { Text((if (google) "Marcador" else "Pasta") + " · vazio = todos os e-mails") },
+        label = { Text("Pasta" + " · vazio = todos os e-mails") },
         placeholder = { Text("Todos os e-mails") },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
@@ -647,7 +639,7 @@ private fun FolderPicker(s: Settings, list: suspend () -> List<String>?, onChang
     folders?.let { list ->
         AlertDialog(
             onDismissRequest = { folders = null },
-            title = { Text(if (google) "Escolher marcador" else "Escolher pasta") },
+            title = { Text("Escolher pasta") },
             text = {
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     item {
@@ -1035,3 +1027,5 @@ private fun ParserTestDialog(s: Settings, onDismiss: () -> Unit) {
 }
 
 private fun fmtHours(h: Double) = if (h % 1.0 == 0.0) h.toInt().toString() else "%.1f".format(h).replace('.', ',')
+
+const val PRIVACY_URL = "https://ti-auto-norte.github.io/ponto-certo/privacidade.html"

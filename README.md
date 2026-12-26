@@ -9,7 +9,7 @@ você de cumprir os horários.
 **Pedido original**
 - Configuração de **carga horária semanal**, dias de trabalho, **entrada**, **início e tempo de almoço**,
   **saída** e **tolerância**.
-- **Conta de e-mail** para buscar os comprovantes: Google (OAuth, somente leitura) ou IMAP com senha de app.
+- **Conta de e-mail** para buscar os comprovantes: IMAP com senha de app.
 - **Alarmes** antes de cada batida (antecedência configurável).
 - Botão **Atualizar** para buscar as batidas na hora.
 - **Busca automática**: ao chegar o horário de uma batida, o app procura o comprovante a cada
@@ -61,29 +61,24 @@ Em **Ajustes → Conta de e-mail → Onde procurar**:
 - **Vazio (padrão): todos os e-mails**, incluindo arquivados e com marcadores. Spam e lixeira ficam de fora.
   - IMAP: usa a pasta "Todos os e-mails" do Gmail, encontrada pelo atributo `\All`
     (funciona em qualquer idioma). Se ela não existir, usa a Caixa de entrada.
-  - Google (OAuth): busca sem restrição de marcador.
 - **Pasta ou marcador específico**: digite o nome ou toque em **Escolher** para listar as pastas
   da conta. Com IMAP, o remetente também é filtrado no servidor, para não baixar a pasta inteira.
 
 ## Conectar o Gmail
-
-### Opção A: IMAP com senha de app (mais simples)
 1. Na conta Google, ative a **verificação em duas etapas**.
 2. Gere uma senha em <https://myaccount.google.com/apppasswords>.
-3. No app: Ajustes → Conta de e-mail → **IMAP**, informe o e-mail e a senha de app.
+3. No app: Ajustes → Conta de e-mail, informe o e-mail e a senha de app.
    A senha fica criptografada no aparelho (EncryptedSharedPreferences).
 
 > Contas Google Workspace corporativas podem ter o IMAP ou as senhas de app bloqueados pelo
-> administrador. Nesse caso use a opção B.
+> administrador.
 
-### Opção B: Conta Google (OAuth, somente leitura)
-1. No [Google Cloud Console](https://console.cloud.google.com/), crie um projeto e ative a **Gmail API**.
-2. Configure a **tela de consentimento OAuth** (Interna para Workspace, ou Externa em modo
-   "Teste" com o seu e-mail como usuário de teste) e adicione o escopo `gmail.readonly`.
-3. Crie uma credencial **OAuth Client ID → Android** com:
-   - Nome do pacote: `app.pontocerto`
-   - SHA-1 da chave que assina o APK (`./gradlew signingReport`).
-4. No app: Ajustes → Google → **Conectar e autorizar Gmail**.
+> O login pela Conta Google (OAuth) foi removido: o acesso ao Gmail por OAuth é restrito pelo Google
+> e exigiria uma auditoria de segurança para publicar na Play Store.
+
+## Google Play
+O passo a passo do cadastro, os textos da loja e as imagens estão em [`play/`](play/README.md).
+A política de privacidade fica em `docs/privacidade.html`.
 
 ## Não encontra as batidas?
 Use **Ajustes → Conta de e-mail → Diagnosticar busca**. O diagnóstico refaz a busca sem gravar nada e mostra:

@@ -3,7 +3,6 @@ package app.pontocerto.ui
 import app.pontocerto.update.Release
 import app.pontocerto.update.UpdateChecker
 import android.app.Application
-import android.app.PendingIntent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.pontocerto.PontoApp
@@ -31,7 +30,6 @@ import java.time.LocalDateTime
 
 sealed interface UiEvent {
     data class Message(val text: String, val undo: Punch? = null) : UiEvent
-    data class Consent(val intent: PendingIntent) : UiEvent
 }
 
 data class HistoryState(
@@ -119,7 +117,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val r = repo.sync(daysBack)
             syncing.value = false
             when {
-                r.consent != null -> _events.send(UiEvent.Consent(r.consent))
                 r.error != null -> _events.send(UiEvent.Message("Erro: ${r.error}"))
                 r.newPunches.isEmpty() -> _events.send(UiEvent.Message("Nenhuma batida nova (${r.scanned} e-mails verificados)"))
                 else -> _events.send(UiEvent.Message("${r.newPunches.size} batida(s) nova(s) lançada(s) ✓"))
@@ -169,8 +166,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun listFolders(): List<String>? {
         val r = repo.listFolders()
         r.exceptionOrNull()?.let { e ->
-            if (e is app.pontocerto.email.ConsentRequiredException) _events.send(UiEvent.Consent(e.intent))
-            else _events.send(UiEvent.Message("Não foi possível listar as pastas: ${e.message}"))
+            _events.send(UiEvent.Message("Não foi possível listar as pastas: ${e.message}"))
         }
         return r.getOrNull()
     }

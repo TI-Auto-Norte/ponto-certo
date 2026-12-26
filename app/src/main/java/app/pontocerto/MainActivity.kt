@@ -77,7 +77,6 @@ import app.pontocerto.data.Settings
 import app.pontocerto.domain.formatMinutes
 import app.pontocerto.domain.hhmm
 import app.pontocerto.domain.toLocalDateTime
-import app.pontocerto.email.GmailApiSource
 import app.pontocerto.ui.MainViewModel
 import app.pontocerto.ui.TodayState
 import app.pontocerto.ui.UiEvent
@@ -93,7 +92,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import com.google.android.gms.auth.api.identity.Identity
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -141,31 +139,9 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
         ) requestNotifications()
     }
 
-    // Consentimento do Google (OAuth) → depois de autorizar, busca de novo.
-    val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
-        val ok = runCatching {
-            Identity.getAuthorizationClient(ctx).getAuthorizationResultFromIntent(res.data).accessToken != null
-        }.getOrDefault(false)
-        if (ok) {
-            vm.message("Gmail autorizado ✓")
-            vm.refresh()
-        } else vm.message("Autorização não concluída")
-    }
-    val connectGoogle: () -> Unit = {
-        scope.launch {
-            runCatching { GmailApiSource.authorize(ctx, s.email) }
-                .onSuccess { r ->
-                    if (r.hasResolution()) consentLauncher.launch(IntentSenderRequest.Builder(r.pendingIntent!!.intentSender).build())
-                    else { vm.message("Gmail já autorizado ✓"); vm.refresh() }
-                }
-                .onFailure { vm.message("Falha ao conectar: ${it.message}") }
-        }
-    }
-
     LaunchedEffect(Unit) {
         vm.events.collect { e ->
             when (e) {
-                is UiEvent.Consent -> consentLauncher.launch(IntentSenderRequest.Builder(e.intent.intentSender).build())
                 is UiEvent.Message -> scope.launch {
                     val r = snackbar.showSnackbar(
                         e.text,
@@ -316,7 +292,6 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
                                     update = { vm.update(it) },
                                     imapPassword = vm::imapPassword,
                                     setImapPassword = vm::setImapPassword,
-                                    connectGoogle = connectGoogle,
                                     syncNow = { vm.refresh(it) },
                                     requestNotifications = requestNotifications,
                                     listFolders = { vm.listFolders() },

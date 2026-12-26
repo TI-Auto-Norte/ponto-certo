@@ -1,6 +1,5 @@
 package app.pontocerto.email
 
-import android.app.PendingIntent
 import java.time.Instant
 
 data class MailMessage(
@@ -12,20 +11,16 @@ data class MailMessage(
     val texts: List<String>,
 )
 
-/** Lançada quando a conta Google precisa que o usuário conceda acesso (tela de consentimento). */
-class ConsentRequiredException(val intent: PendingIntent) :
-    Exception("É preciso autorizar o acesso ao Gmail")
-
 class MailConfigException(message: String) : Exception(message)
 
 interface MailSource {
     /** Busca e-mails recebidos a partir de [since] que passam pelos filtros. */
     suspend fun fetch(since: Instant, filter: MailFilter, limit: Int = 500): List<MailMessage>
 
-    /** Pasta (IMAP) ou consulta (Gmail) usada na última busca — para o diagnóstico. */
+    /** Pasta usada na última busca — para o diagnóstico. */
     val searchedIn: String?
 
-    /** Pastas (IMAP) ou marcadores (Gmail) disponíveis na conta. */
+    /** Pastas disponíveis na conta (no Gmail, os marcadores). */
     suspend fun listFolders(): List<String>
 }
 

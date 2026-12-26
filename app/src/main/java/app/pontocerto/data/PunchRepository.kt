@@ -1,14 +1,11 @@
 package app.pontocerto.data
 
-import android.app.PendingIntent
 import android.content.Context
 import app.pontocerto.domain.endMillis
 import app.pontocerto.domain.startMillis
 import app.pontocerto.domain.toEpochMillis
 import app.pontocerto.domain.toLocalDateTime
 import app.pontocerto.domain.zone
-import app.pontocerto.email.ConsentRequiredException
-import app.pontocerto.email.GmailApiSource
 import app.pontocerto.email.ImapSource
 import app.pontocerto.email.MailFilter
 import app.pontocerto.email.MailSource
@@ -31,7 +28,6 @@ data class SyncResult(
     val newPunches: List<Punch> = emptyList(),
     val scanned: Int = 0,
     val error: String? = null,
-    val consent: PendingIntent? = null,
 )
 
 class PunchRepository(
@@ -64,10 +60,7 @@ class PunchRepository(
     suspend fun deletedRecent(days: Long = 30): List<Punch> =
         dao.deletedSince(LocalDate.now().minusDays(days).startMillis())
 
-    private fun source(s: Settings): MailSource = when (s.provider) {
-        MailProvider.GOOGLE -> GmailApiSource(context, s.email)
-        MailProvider.IMAP -> ImapSource(context, s.imapHost, s.email, settingsStore.imapPassword())
-    }
+    private fun source(s: Settings): MailSource = ImapSource(context, s.imapHost, s.email, settingsStore.imapPassword())
 
     suspend fun lastReceipt(): LocalDateTime? = dao.lastEmail()?.timestamp?.toLocalDateTime()
 
@@ -85,8 +78,6 @@ class PunchRepository(
                 PunchEmailParser.parseAll(m.subject, m.texts, LocalDateTime.ofInstant(m.received, zone), s.useReceivedTimeFallback)
             }
             ConnectionTest(true, null, emails = messages.size, receipts = punches.size, latest = punches.maxOfOrNull { it.dateTime })
-        } catch (e: ConsentRequiredException) {
-            ConnectionTest(false, "Falta autorizar o acesso ao Gmail.")
         } catch (e: Exception) {
             ConnectionTest(false, app.pontocerto.health.HealthCheck.friendlyError(e.message ?: e.javaClass.simpleName))
         }
@@ -122,8 +113,6 @@ class PunchRepository(
         out += "■ BUSCA (filtro de assunto desligado para ver tudo do remetente)"
         val messages = try {
             src.fetch(since, MailFilter(s.senderFilter, "", s.mailFolder), limit = 40)
-        } catch (e: ConsentRequiredException) {
-            return out + "✗ Falta autorizar o acesso ao Gmail: toque em \"Conectar e autorizar Gmail\"."
         } catch (e: Exception) {
             return out + "✗ Erro ao acessar o e-mail: ${e.message ?: e.javaClass.simpleName}"
         }
@@ -222,8 +211,6 @@ class PunchRepository(
                 }
             }
             SyncResult(newPunches = added, scanned = messages.size)
-        } catch (e: ConsentRequiredException) {
-            SyncResult(error = e.message, consent = e.intent)
         } catch (e: Exception) {
             SyncResult(error = e.message ?: e.javaClass.simpleName)
         }

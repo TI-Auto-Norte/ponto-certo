@@ -3,8 +3,8 @@ package app.pontocerto.data
 import java.time.DayOfWeek
 import java.time.LocalTime
 
+/** Só IMAP com senha de app (o login Google/OAuth foi removido: exigiria auditoria do Google na Play Store). */
 enum class MailProvider(val label: String) {
-    GOOGLE("Conta Google (OAuth)"),
     IMAP("IMAP + senha de app"),
 }
 

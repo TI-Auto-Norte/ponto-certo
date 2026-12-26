@@ -67,7 +67,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import app.pontocerto.data.ConnectionTest
-import app.pontocerto.data.MailProvider
 import app.pontocerto.data.Settings
 import app.pontocerto.domain.formatMinutes
 import app.pontocerto.domain.hhmm
@@ -117,8 +116,6 @@ fun OnboardingScreen(
             testing = false
         }
     }
-    // Garante o modo IMAP (o único que funciona sem configuração extra no Google).
-    LaunchedEffect(Unit) { if (s.provider != MailProvider.IMAP) actions.update { it.copy(provider = MailProvider.IMAP) } }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
