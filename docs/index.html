@@ -91,7 +91,7 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
 
 <section id="instalar" class="band"><div class="wrap">
  <h2>Baixe e instale o APK</h2>
- <p class="lead">O app não está na Play Store: você baixa o arquivo direto da página de versões. Os avisos de segurança do Android são normais para apps instalados assim.</p>
+ <p class="lead">Você baixa o arquivo direto da página de versões (a versão da Play Store está em teste fechado, só para convidados). Os avisos de segurança do Android são normais para apps instalados assim.</p>
  <ol class="steps">
   <li>No celular, abra o link <b class="ui">Baixar o app</b> acima. Na página que abrir, desça até <b class="ui">Assets</b> e toque em <code>PontoCerto-x.x.x.apk</code>.</li>
   <li>Se o Chrome avisar que o arquivo pode ser perigoso, toque em <b class="ui">Baixar mesmo assim</b>.</li>
@@ -99,6 +99,7 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
   <li>Toque em <b class="ui">Instalar</b>. Se o Play Protect mostrar <em>"App não verificado"</em>, toque em <b class="ui">Mais detalhes</b> e depois em <b class="ui">Instalar mesmo assim</b>.</li>
   <li>Abra o <b class="ui">Ponto Certo</b> e aceite as <b class="ui">notificações</b>. É por elas que chegam os lembretes e avisos.</li>
  </ol>
+ <div class="note"><b>Recebeu um convite para o teste na Play Store?</b> Então instale por lá: abra o link do convite no celular, toque em <b class="ui">Tornar-se testador</b> e depois em <b class="ui">Baixar no Google Play</b>. As atualizações chegam pela loja. Se você já tem o app instalado pelo APK, anote seus ajustes (jornada, folgas e e-mail) e desinstale antes: as batidas voltam sozinhas do e-mail.</div>
 </div></section>
 
 <section id="senha" class="band"><div class="wrap">
@@ -125,12 +126,12 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
 
 <section id="email" class="band"><div class="wrap">
  <h2>Conecte o app ao seu e-mail</h2>
- <p class="lead">Na primeira vez que você abre o app (versão 1.3 ou mais nova), um <b class="ui">assistente</b> pede o e-mail e a senha de app, testa a conexão na hora, pergunta a sua jornada e mostra as permissões. É só seguir as telas.</p>
+ <p class="lead">Na primeira vez que você abre o app (versão 1.3 ou mais nova), um <b class="ui">assistente</b> pede o e-mail e a senha de app, testa a conexão, pergunta a sua jornada e mostra as permissões. É só seguir as telas.</p>
+ <p>No passo <b class="ui">Testar o e-mail</b>, escolha em quantos dias procurar (<b class="ui">1, 3, 7, 15 ou 30</b>; quanto mais dias, mais demora) e toque em <b class="ui">Testar</b>. Se nada aparecer, tente mais dias. Se ainda não bateu o ponto com esse e-mail, pode seguir mesmo assim.</p>
  <p>Se preferir configurar à mão, ou se pulou o assistente, tudo fica na aba <b class="ui">Ajustes</b>, no canto inferior direito. Para abrir o assistente de novo: <b class="ui">Ajustes → Sobre → Refazer o assistente de configuração</b>.</p>
  <ol class="steps">
-  <li>Em <b class="ui">Conta de e-mail</b>, confira se está marcado <b class="ui">IMAP</b> (já vem assim).</li>
-  <li>Preencha <b class="ui">E-mail</b> com o seu endereço Gmail e cole as 16 letras em <b class="ui">Senha de app</b>. O <b class="ui">Servidor IMAP</b> já vem como <code>imap.gmail.com</code>.</li>
-  <li><b class="ui">Pasta</b>: deixe vazio para procurar em todos os e-mails. Se você tem um filtro que manda os comprovantes para um marcador, toque em <b class="ui">Escolher</b> e selecione esse marcador.</li>
+  <li>Em <b class="ui">Conta de e-mail</b>, preencha <b class="ui">E-mail</b> com o seu endereço Gmail e cole as 16 letras em <b class="ui">Senha de app</b>. O <b class="ui">Servidor IMAP</b> já vem como <code>imap.gmail.com</code>.</li>
+  <li><b class="ui">Onde procurar</b>: já vem vazio, que quer dizer todos os e-mails, inclusive os arquivados e os que têm marcador (só spam e lixeira ficam de fora). Não precisa mudar. Se quiser, toque em <b class="ui">Escolher</b> e selecione o marcador para onde um filtro manda os comprovantes.</li>
   <li>Em <b class="ui">Filtros do comprovante</b> não precisa mexer: o padrão já é o remetente da Carol (<code>naoresponda@carol.ai</code>) e o assunto com "comprovante" ou "clock-in".</li>
   <li>Toque em <b class="ui">Buscar hoje</b>. Para trazer batidas de dias anteriores, ajuste <b class="ui">Buscar dias anteriores</b> e toque no botão de buscar.</li>
  </ol>
@@ -144,6 +145,7 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
   <div class="card">
    <h3>Jornada</h3>
    <p><b class="ui">Carga horária semanal</b>, <b class="ui">Dias de trabalho</b>, <b class="ui">Horário de entrada</b>, <b class="ui">Início do almoço</b>, <b class="ui">Tempo de almoço</b>, <b class="ui">Horário de saída</b> e <b class="ui">Tolerância do ponto</b>.</p>
+   <p>O almoço aceita qualquer duração: os botões − e + mudam de 1 em 1 minuto, e tocando no tempo você digita os minutos (por exemplo, <b>96</b> para 1h36).</p>
    <p>A saída prevista se ajusta sozinha conforme as batidas reais do dia. Se você entrou mais tarde, o app mostra a nova saída.</p>
   </div>
   <div class="card">
@@ -215,7 +217,8 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
 <section id="atualizar" class="band"><div class="wrap">
  <h2>Atualizações chegam pelo próprio app</h2>
  <p class="lead">Quando sair uma versão nova, aparece na aba Hoje o cartão <b class="ui">Nova versão disponível</b>. Toque em <b class="ui">Baixar</b>, abra o arquivo e toque em <b class="ui">Atualizar</b>. As batidas e os ajustes continuam como estão.</p>
- <p class="lead">Em <b class="ui">Ajustes</b> → <b class="ui">Sobre</b> você vê a versão instalada.</p>
+ <p class="lead">Se você instalou pela <b>Play Store</b>, o cartão não aparece: as atualizações chegam pela própria loja, como em qualquer app.</p>
+ <p class="lead">Em <b class="ui">Ajustes</b> → <b class="ui">Sobre</b> você vê a versão instalada e o link da <a href="privacidade.html">política de privacidade</a>.</p>
 </div></section>
 
 <section id="problemas" class="band"><div class="wrap">
@@ -226,7 +229,7 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
   <tbody>
    <tr><td>Não sei o que está errado</td><td>Abra <b class="ui">Ajustes → Saúde do app</b>. A tela mostra em vermelho o que impede o app de funcionar e em amarelo o que pode atrasar, com um botão para corrigir cada item.</td></tr>
    <tr><td>Erro de login ou senha no e-mail</td><td>Confira se usou a <strong>senha de app</strong> de 16 letras, e não a sua senha do Google, e se o e-mail está certo. Se precisar, crie uma senha de app nova.</td></tr>
-   <tr><td>Conecta, mas não acha as batidas</td><td>Veja se o campo <b class="ui">Pasta</b> está vazio ou com o marcador certo. Depois use <b class="ui">Diagnosticar busca</b> e mande o resultado.</td></tr>
+   <tr><td>Conecta, mas não acha as batidas</td><td>Veja se o campo <b class="ui">Onde procurar</b> está vazio ou com o marcador certo. Depois use <b class="ui">Diagnosticar busca</b> e mande o resultado.</td></tr>
    <tr><td>A busca automática ou o alarme atrasa</td><td>Em celulares Samsung, vá em <b class="ui">Configurações → Aplicativos → Ponto Certo → Bateria</b> e escolha <b class="ui">Sem restrições</b>. Em <b class="ui">Bateria → Limites de uso em segundo plano</b>, confira se o app não está em "Apps em suspensão".</td></tr>
    <tr><td>Sem lembretes</td><td>Abra <b class="ui">Ajustes → Saúde do app</b> e toque nos botões dos itens em vermelho (notificações, alarmes exatos).</td></tr>
    <tr><td>A batida não veio por e-mail</td><td>Lance pelo botão <b class="ui">+ Manual</b>. Se o comprovante chegar depois, ele substitui a batida manual sozinho (até 20 min de diferença).</td></tr>
