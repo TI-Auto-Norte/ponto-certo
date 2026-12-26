@@ -83,7 +83,8 @@ data class AppPalette(
         surfaceContainerLowest = Color.White,
         surfaceContainerLow = Color(0xFFF9FAFD).copy(alpha = lightCardAlpha),
         surfaceContainer = Color.White.copy(alpha = lightCardAlpha),
-        surfaceContainerHigh = Color(0xFFF1F3F9).copy(alpha = lightCardAlpha),
+        // Fundo de diálogos, calendário e relógio: sempre opaco, mesmo nos temas de cartão translúcido.
+        surfaceContainerHigh = Color(0xFFF1F3F9).copy(alpha = 0.9f).compositeOver(lightBg),
         surfaceContainerHighest = if (lightCardAlpha < 1f) Color.White.copy(alpha = 0.7f) else Color(0xFFE9ECF4),
         outline = Color(0xFFC4CAD8),
         outlineVariant = if (lightCardAlpha < 1f) Color.White.copy(alpha = 0.7f) else Color(0xFFE1E5EE),
