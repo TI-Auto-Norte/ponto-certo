@@ -116,7 +116,7 @@ object HealthCheck {
 
         // ---- Versão
         add(
-            if (i.updateVersion != null) HealthItem("version", "Nova versão ${i.updateVersion} disponível", "Você está na ${i.currentVersion}.", HealthLevel.WARN, HealthFix.UPDATE, "Baixar")
+            if (i.updateVersion != null) HealthItem("version", "Nova versão ${i.updateVersion} disponível", "Você está na ${i.currentVersion}.", HealthLevel.WARN, HealthFix.UPDATE, "Atualizar")
             else HealthItem("version", "App atualizado", "Versão ${i.currentVersion}.", HealthLevel.OK)
         )
     }

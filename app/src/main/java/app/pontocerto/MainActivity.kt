@@ -45,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import app.pontocerto.health.HealthCheck
@@ -179,6 +180,25 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
     val history by vm.history.collectAsStateWithLifecycle()
     val period by vm.historyDays.collectAsState()
     val update by vm.update.collectAsStateWithLifecycle()
+    // Download da atualização: null = parado; -1 = baixando sem tamanho conhecido; 0–100 = progresso.
+    var downloading by remember { mutableStateOf<Int?>(null) }
+    val startUpdate: (app.pontocerto.update.Release) -> Unit = { r ->
+        val inst = app.pontocerto.update.ApkInstaller
+        if (!inst.canInstall(ctx)) {
+            vm.message("Permita instalar apps do Ponto Certo e toque em Atualizar de novo")
+            inst.openInstallPermission(ctx)
+        } else if (downloading == null) {
+            val ready = inst.pending(ctx)
+            if (ready != null) runCatching { inst.install(ctx, ready) }
+            else scope.launch {
+                downloading = 0
+                runCatching { inst.download(ctx, r.apkUrl) { downloading = it } }
+                    .onSuccess { f -> runCatching { inst.install(ctx, f) }.onFailure { vm.message("Não foi possível abrir o instalador") } }
+                    .onFailure { vm.message("Falha ao baixar a atualização: ${it.message}") }
+                downloading = null
+            }
+        }
+    }
 
     // ---- Saúde do app
     val system = rememberSystemStatus()
@@ -263,7 +283,7 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
                         composable(Dest.HOME.route) {
                             HomeScreen(
                                 settings = s, state = today, now = now, syncing = syncing, wide = wide,
-                                warnings = updateWarning(ctx, update) + warnings(s, today, onSettings = { go(Dest.SETTINGS) }) +
+                                warnings = updateWarning(update, downloading, startUpdate) + warnings(s, today, onSettings = { go(Dest.SETTINGS) }) +
                                     healthWarning(health) { nav.navigate(HEALTH_ROUTE) },
                                 actions = HomeActions(
                                     refresh = { vm.refresh() },
@@ -319,9 +339,7 @@ private fun AppRoot(vm: MainViewModel, s: Settings) {
                                         HealthFix.SYNC_NOW -> { vm.refresh(); healthTick++ }
                                         HealthFix.AUTO_SEARCH -> vm.update { it.copy(autoSearchEnabled = true) }
                                         HealthFix.ALARMS -> vm.update { it.copy(alarmsEnabled = true) }
-                                        HealthFix.UPDATE -> update?.let { r ->
-                                            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.apkUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                        }
+                                        HealthFix.UPDATE -> update?.let { r -> startUpdate(r) }
                                         HealthFix.NONE -> Unit
                                     }
                                 },
@@ -352,17 +370,21 @@ private fun healthWarning(items: List<HealthItem>, open: () -> Unit): List<Warni
     )
 }
 
-private fun updateWarning(ctx: android.content.Context, r: app.pontocerto.update.Release?): List<Warning> =
+private fun updateWarning(
+    r: app.pontocerto.update.Release?,
+    downloading: Int?,
+    start: (app.pontocerto.update.Release) -> Unit,
+): List<Warning> =
     if (r == null) emptyList() else listOf(
         Warning(
             "Nova versão ${r.version} disponível",
-            "Você está na ${BuildConfig.VERSION_NAME}. Toque em Baixar e depois abra o arquivo para instalar por cima — suas batidas são mantidas.",
-            "Baixar",
-            {
-                runCatching {
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.apkUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
+            when (downloading) {
+                null -> "Você está na ${BuildConfig.VERSION_NAME}. Toque em Atualizar e confirme a instalação. Suas batidas são mantidas, e o arquivo baixado é apagado sozinho."
+                -1 -> "Baixando a atualização…"
+                else -> "Baixando a atualização… $downloading%"
             },
+            if (downloading == null) "Atualizar" else null,
+            if (downloading == null) ({ start(r) }) else null,
         )
     )
 

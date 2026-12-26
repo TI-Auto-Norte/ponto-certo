@@ -26,6 +26,8 @@ class PontoApp : Application() {
         super.onCreate()
         instance = this
         Notifications.createChannels(this)
+        // Apaga o APK de atualização depois que a versão nova foi instalada.
+        appScope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { app.pontocerto.update.ApkInstaller.cleanup(this@PontoApp) } }
         appScope.launch { settingsStore.migrate() }
         // Reagenda lembretes sempre que configurações relevantes mudarem.
         appScope.launch {

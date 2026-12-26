@@ -26,6 +26,10 @@ android {
         val store = (project.findProperty("store") as String?) ?: "github"
         buildConfigField("String", "STORE", "\"$store\"")
     }
+    // Na versão da Play Store, o manifesto de src/play remove a permissão de instalar APKs.
+    if (((project.findProperty("store") as String?) ?: "github") == "play") {
+        sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
+    }
 
     // Chave definitiva: keystore.properties (local, fora do git) ou variáveis de ambiente (CI).
     val keyProps = Properties().apply {
